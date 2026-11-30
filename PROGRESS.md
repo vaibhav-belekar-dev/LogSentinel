@@ -5,8 +5,9 @@
 - [x] Python verified (3.12.10)
 - [x] Git verified & configured (vaibhav-belekar-dev)
 - [x] Local workspace & Git repo initialized
-- [ ] Enable hardware virtualization in BIOS/UEFI
-- [ ] Verify WSL 2 & install Linux distro
-- [ ] Install Docker Desktop
-- [ ] Create Python virtual environment (.venv)
-- [ ] Push initial repo to GitHub
+- [x] Hardware virtualization & WSL 2 verified
+- [x] Ubuntu installed on WSL 2
+- [x] Docker Desktop installed & verified (hello-world)
+- [x] Python 3.12 virtual environment (.venv) created
+- [x] .gitignore and .gitattributes added
+- [ ] Push initial repo to GitHub (Day 2)
