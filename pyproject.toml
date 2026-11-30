@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "logsentinel"
+version = "0.1.0"
+description = "Fast, extensible log analysis and anomaly detection tool."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+logsentinel = "logsentinel.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
