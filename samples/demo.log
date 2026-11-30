@@ -1,0 +1,10 @@
+Nov 30 20:10:01 prod-srv sshd[1201]: Failed password for invalid user admin from 203.0.113.42 port 51001 ssh2
+Nov 30 20:10:02 prod-srv sshd[1202]: Failed password for invalid user admin from 203.0.113.42 port 51002 ssh2
+Nov 30 20:10:03 prod-srv sshd[1203]: Failed password for invalid user root from 203.0.113.42 port 51003 ssh2
+Nov 30 20:10:04 prod-srv sshd[1204]: Failed password for invalid user root from 203.0.113.42 port 51004 ssh2
+Nov 30 20:10:05 prod-srv sshd[1205]: Failed password for invalid user test from 203.0.113.42 port 51005 ssh2
+Nov 30 20:11:00 prod-srv sudo:  vaibhav : TTY=pts/0 ; PWD=/home/vaibhav ; USER=root ; COMMAND=/usr/bin/systemctl restart nginx
+198.51.100.77 - - [30/Nov/2026:20:12:10 +0530] "GET /.env HTTP/1.1" 404 153 "-" "curl/8.0"
+198.51.100.77 - - [30/Nov/2026:20:12:11 +0530] "GET /wp-login.php HTTP/1.1" 404 153 "-" "curl/8.0"
+{"timestamp": "2026-11-30T20:13:00Z", "level": "CRITICAL", "message": "Redis connection pool exhausted"}
+{"timestamp": "2026-11-30T20:13:05Z", "level": "ERROR", "message": "Upstream timeout on /api/v1/orders"}
