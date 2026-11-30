@@ -1,19 +1,14 @@
-# LogSentinel v1.0 — Project Progress
+# LogSentinel — Project Progress
 
-## Phase 1: Foundation
-- [x] Windows build verified (Build 26300)
-- [x] Python 3.12.10, Git 2.55.0, WSL 2 (Ubuntu), Docker Desktop 29.9.3 verified
-- [x] GitHub remote connected & synced (main -> origin/main)
-- [x] Python package scaffolded (src/logsentinel, pyproject.toml, tests)
+## Completed (v1.0.0 — Tagged & Released)
+- [x] Windows build (26300), Python 3.12.10 (.venv), Git 2.55.0, WSL 2 (Ubuntu), Docker Desktop 29.9.3
+- [x] GitHub repo synced: https://github.com/vaibhav-belekar-dev/LogSentinel (tag v1.0.0)
+- [x] Modular CLI & detection core (models, parsers, detector, rules, reporter, cli)
+- [x] 12/12 pytest tests passing, Dockerfile verified, README.md, MIT LICENSE, GitHub Actions CI
 
-## Phase 2: Core Engine & CLI
-- [x] LogEvent & Finding data models (models.py)
-- [x] Parsers for auth.log, Nginx, JSON, and generic logs (parsers.py)
-- [x] Detection engine: brute-force, web probes, 5xx spikes, error bursts, sudo audit (detector.py)
-- [x] Text, JSON, and Markdown report exporter (reporter.py)
-- [x] CLI subcommands: scan & docker (cli.py)
-
-## Phase 3: Polish & Release
-- [x] Custom JSON regex rules engine (--rules)
-- [x] README.md, MIT LICENSE, Dockerfile, and GitHub Actions CI
-- [x] Release v1.0.0 tagged and pushed
+## Next Session (SIEM Platform — MVP Blueprint)
+- [ ] Phase 1, Step 1: Start OpenSearch via docker-compose.yml & verify FastAPI GET /api/v1/health
+- [ ] Phase 1, Step 2: Normalized common event schema + POST /api/v1/logs/upload & /api/v1/events/ingest
+- [ ] Phase 1, Step 3: Search & analytics API (GET /api/v1/events, /api/v1/analytics/summary)
+- [ ] Phase 2: Windows & Linux Python collector agents
+- [ ] Phase 3: React + TypeScript Kibana-style dashboard
