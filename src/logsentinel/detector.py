@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Iterable
 from logsentinel.models import Finding, LogEvent
+from logsentinel.rules import CustomRule
 
 SENSITIVE_PATHS = (
     "/.env",
@@ -15,7 +16,12 @@ SENSITIVE_PATHS = (
 )
 
 
-def analyze_events(events: Iterable[LogEvent], threshold: int = 5) -> list[Finding]:
+def analyze_events(
+    events: Iterable[LogEvent],
+    threshold: int = 5,
+    custom_rules: list[CustomRule] | None = None,
+) -> list[Finding]:
+    event_list = list(events)
     findings: list[Finding] = []
 
     auth_failures_by_ip: dict[str, list[LogEvent]] = defaultdict(list)
@@ -25,7 +31,7 @@ def analyze_events(events: Iterable[LogEvent], threshold: int = 5) -> list[Findi
     critical_events: list[LogEvent] = []
     sudo_events: list[LogEvent] = []
 
-    for ev in events:
+    for ev in event_list:
         msg_lower = ev.message.lower()
 
         if ev.source == "auth":
@@ -130,6 +136,20 @@ def analyze_events(events: Iterable[LogEvent], threshold: int = 5) -> list[Findi
                 evidence=[e.raw for e in sudo_events[:5]],
             )
         )
+
+    for rule in custom_rules or []:
+        matched = [e for e in event_list if rule.pattern.search(e.raw or e.message)]
+        if len(matched) >= rule.threshold:
+            findings.append(
+                Finding(
+                    rule_id=rule.rule_id,
+                    title=rule.title,
+                    severity=rule.severity,
+                    description=f"Custom rule '{rule.rule_id}' matched {len(matched)} event(s) (threshold: {rule.threshold}).",
+                    count=len(matched),
+                    evidence=[e.raw for e in matched[:5]],
+                )
+            )
 
     severity_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     findings.sort(key=lambda f: (severity_rank.get(f.severity, 9), -f.count))

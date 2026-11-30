@@ -1,0 +1,9 @@
+[
+  {
+    "id": "CUSTOM_SQLI",
+    "title": "Possible SQL injection attempt",
+    "severity": "HIGH",
+    "pattern": "(?i)(union[\\s+]+select|or[\\s+]+1=1|sleep\\(\\d+\\))",
+    "threshold": 1
+  }
+]

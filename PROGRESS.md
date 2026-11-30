@@ -12,9 +12,8 @@
 - [x] Detection engine: brute-force, web probes, 5xx spikes, error bursts, sudo audit (detector.py)
 - [x] Text, JSON, and Markdown report exporter (reporter.py)
 - [x] CLI subcommands: scan & docker (cli.py)
-- [x] 11/11 unit & CLI tests passing
 
-## Phase 3: Polish & Release (Next)
-- [ ] Custom YAML/JSON rules & live tail/watch mode
-- [ ] GitHub Actions CI + Dockerfile + full README.md & MIT License
-- [ ] Tag v1.0.0 release
+## Phase 3: Polish & Release
+- [x] Custom JSON regex rules engine (--rules)
+- [x] README.md, MIT LICENSE, Dockerfile, and GitHub Actions CI
+- [x] Release v1.0.0 tagged and pushed
