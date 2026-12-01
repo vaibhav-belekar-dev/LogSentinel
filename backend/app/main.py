@@ -5,6 +5,7 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
+from backend.app.services.correlator import correlate_events
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events
 from logsentinel.detector import analyze_events
 from logsentinel.parsers import parse_line
@@ -56,3 +57,9 @@ async def get_analytics_summary() -> dict:
 @app.get("/")
 async def dashboard():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
+
+@app.get("/api/v1/incidents")
+async def get_incidents() -> dict:
+    evs = await search_events(limit=500)
+    inc = correlate_events(evs)
+    return {"count": len(inc), "incidents": inc}
