@@ -18,7 +18,8 @@
   button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
   .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
-  th{color:var(--muted);font-weight:600;font-size:12px} tr:hover{background:#1f2937;cursor:pointer}
+  th{color:var(--muted);font-weight:600;font-size:12px} tr:hover,.clickable:hover{background:#1f2937;cursor:pointer}
+  .clickable{border-radius:6px;padding:6px;transition:background .15s}
   .nowrap{white-space:nowrap} .sev{padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
   .critical{background:#450a0a;color:#fca5a5}.high{background:#431407;color:#fdba74}.medium{background:#422006;color:#fde047}.low{background:#172554;color:#93c5fd}
   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
@@ -39,8 +40,8 @@
 </header>
 <div class="wrap">
   <div class="kpis">
-    <div class="card"><div class="k-label">Total Events</div><div class="k-val" id="kTotal">0</div></div>
-    <div class="card"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
+    <div class="card clickable" onclick="resetFilters()"><div class="k-label">Total Events</div><div class="k-val" id="kTotal">0</div></div>
+    <div class="card clickable" onclick="filterSev('critical')"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
     <div class="card"><div class="k-label">Correlated Incidents</div><div class="k-val" id="kInc">0</div></div>
     <div class="card"><div class="k-label">Platforms</div><div class="k-val" id="kPlat" style="font-size:16px">-</div></div>
   </div>
@@ -59,8 +60,8 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Correlated Incidents</div><div id="incBox" style="color:var(--muted)">No correlated incidents.</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs</div><div id="topIps" style="color:var(--muted)">No data</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown (click to filter)</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs (click to filter)</div><div id="topIps" style="color:var(--muted)">No data</div></div>
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div>
     </div>
   </div>
@@ -68,16 +69,17 @@
 <div id="backdrop" class="backdrop" onclick="closeDrawer()"></div>
 <aside id="drawer" class="drawer">
   <div style="display:flex;justify-content:space-between;align-items:center">
-    <strong style="font-size:16px">Event Inspector</strong>
+    <strong id="drawerTitle" style="font-size:16px">Event Inspector</strong>
     <button class="sec" onclick="closeDrawer()">Close &times;</button>
   </div>
   <div id="drawerMeta" style="color:var(--muted);font-size:12px"></div>
   <pre id="inspector"></pre>
 </aside>
 <script>
-function openDrawer(ev){
-  document.getElementById('drawerMeta').textContent = `${ev.platform} • ${ev.hostname} • ${ev.source} • ${ev.timestamp}`;
-  document.getElementById('inspector').textContent = JSON.stringify(ev, null, 2);
+function openDrawer(obj, title='Event Inspector', meta=''){
+  document.getElementById('drawerTitle').textContent = title;
+  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
+  document.getElementById('inspector').textContent = JSON.stringify(obj, null, 2);
   document.getElementById('drawer').classList.add('open');
   document.getElementById('backdrop').classList.add('open');
 }
@@ -86,6 +88,8 @@ function closeDrawer(){
   document.getElementById('backdrop').classList.remove('open');
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+function filterSev(sev){ fSev.value = (fSev.value === sev) ? '' : sev; loadAll(); }
+function filterIp(ip){ fIp.value = (fIp.value === ip) ? '' : ip; loadAll(); }
 async function loadAll(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
@@ -96,14 +100,24 @@ async function loadAll(){
   const maxSev = Math.max(1, ...Object.values(s.by_severity));
   document.getElementById('sevChart').innerHTML = ['critical','high','medium','low'].map(k=>{
     const v = s.by_severity[k]||0;
-    return `<div style="margin:5px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>${k.toUpperCase()}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.round(v/maxSev*100)}%;background:var(--accent)"></div></div></div>`;
+    const active = fSev.value === k ? 'outline:1px solid var(--accent);' : '';
+    return `<div class="clickable" style="${active}" onclick="filterSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxSev*100)}%;background:var(--accent)"></div></div></div>`;
   }).join('');
-  document.getElementById('topIps').innerHTML = s.top_ips.map(x=>`<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${x.ip}</span><b>${x.count}</b></div>`).join('') || 'No IPs indexed';
+  document.getElementById('topIps').innerHTML = s.top_ips.map(x=>`<div class="clickable" style="display:flex;justify-content:space-between" onclick="filterIp('${x.ip}')"><span>${x.ip}</span><b>${x.count}</b></div>`).join('') || 'No IPs indexed';
   const ag = await (await fetch('/api/v1/agents')).json();
   document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
-  document.getElementById('incBox').innerHTML = inc.incidents.length ? inc.incidents.map(i=>`<div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)"><span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div></div>`).join('') : 'No correlated incidents.';
+  const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
+  if (!inc.incidents.length) { incBox.textContent = 'No correlated incidents.'; }
+  inc.incidents.forEach(i=>{
+    const div = document.createElement('div');
+    div.className = 'clickable';
+    div.style.borderBottom = '1px solid var(--border)';
+    div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
+    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
+    incBox.appendChild(div);
+  });
   const params = new URLSearchParams({q:q.value,platform:fPlat.value,severity:fSev.value,source_ip:fIp.value,limit:100});
   const data = await (await fetch('/api/v1/events?' + params)).json();
   const tb = document.getElementById('rows'); tb.innerHTML = '';
