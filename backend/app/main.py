@@ -5,6 +5,8 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
+from pydantic import BaseModel
+from backend.app.services.agent_store import list_agents, register_agent
 from backend.app.services.correlator import correlate_events
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events
 from logsentinel.detector import analyze_events
@@ -63,3 +65,16 @@ async def get_incidents() -> dict:
     evs = await search_events(limit=500)
     inc = correlate_events(evs)
     return {"count": len(inc), "incidents": inc}
+
+class AgentRegister(BaseModel):
+    hostname: str
+    platform: str = "linux"
+
+@app.post("/api/v1/agents/register")
+async def api_register_agent(req: AgentRegister) -> dict:
+    return register_agent(req.hostname, req.platform)
+
+@app.get("/api/v1/agents")
+async def api_list_agents() -> dict:
+    items = list_agents()
+    return {"count": len(items), "agents": items}
