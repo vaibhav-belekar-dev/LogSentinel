@@ -1,0 +1,27 @@
+services:
+  opensearch:
+    image: opensearchproject/opensearch:2.18.0
+    container_name: logsentinel-opensearch
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: logsentinel-backend
+    environment:
+      - OPENSEARCH_URL=http://opensearch:9200
+    ports:
+      - "8080:8080"
+    depends_on:
+      - opensearch
+
+volumes:
+  opensearch-data:

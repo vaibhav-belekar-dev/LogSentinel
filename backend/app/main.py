@@ -1,0 +1,58 @@
+from datetime import datetime, timezone
+import httpx
+from pathlib import Path
+from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
+from backend.app.models.event import IngestBatch, NormalizedEvent
+from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events
+from logsentinel.detector import analyze_events
+from logsentinel.parsers import parse_line
+
+app = FastAPI(title="LogSentinel SIEM API", version="1.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+def _sev(lvl: str) -> str:
+    return {"CRITICAL": "critical", "ERROR": "high", "WARN": "medium"}.get(lvl.upper(), "low")
+
+@app.get("/api/v1/health")
+async def health() -> dict:
+    status = "unreachable"
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as c:
+            r = await c.get(f"{OPENSEARCH_URL}/_cluster/health")
+            if r.status_code == 200: status = r.json().get("status", "ok")
+    except Exception: pass
+    return {"status": "ok", "service": "logsentinel-backend", "opensearch": status}
+
+@app.post("/api/v1/events/ingest")
+async def ingest_events(batch: IngestBatch) -> dict:
+    return {"indexed": await bulk_index_events(batch.events)}
+
+@app.post("/api/v1/logs/upload")
+async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"), hostname: str = Form("uploaded-host")) -> dict:
+    lines = [ln for ln in (await file.read()).decode("utf-8", errors="replace").splitlines() if ln.strip()]
+    parsed = [parse_line(ln) for ln in lines]
+    findings = analyze_events(parsed, threshold=5)
+    norm = [
+        NormalizedEvent(
+            timestamp=(ev.timestamp.astimezone(timezone.utc) if ev.timestamp and ev.timestamp.tzinfo else (ev.timestamp.replace(tzinfo=timezone.utc) if ev.timestamp else datetime.now(timezone.utc))).isoformat(),
+            hostname=hostname, platform=platform,
+            event_category="authentication" if ev.source == "auth" else ("web" if ev.source == "nginx" else "application"),
+            event_type=ev.source, username=ev.user, source_ip=ev.ip, severity=_sev(ev.level),
+            source=ev.source, message=ev.message, raw_event=ev.raw,
+        ) for ev in parsed
+    ]
+    return {"filename": file.filename, "indexed": await bulk_index_events(norm), "findings": [{"rule_id": f.rule_id, "title": f.title, "severity": f.severity, "count": f.count} for f in findings]}
+
+@app.get("/api/v1/events")
+async def get_events(q: str = "", platform: str = "", severity: str = "", source_ip: str = "", limit: int = 100) -> dict:
+    items = await search_events(q=q, platform=platform, severity=severity, source_ip=source_ip, limit=limit)
+    return {"count": len(items), "events": items}
+
+@app.get("/api/v1/analytics/summary")
+async def get_analytics_summary() -> dict:
+    return await analytics_summary()
+@app.get("/")
+async def dashboard():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
