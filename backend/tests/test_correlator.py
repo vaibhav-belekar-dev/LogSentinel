@@ -10,3 +10,5 @@ def test_correlates_compromise_and_priv_esc():
     assert len(inc) == 1
     assert inc[0]["severity"] == "critical"
     assert inc[0]["stages"] == ["Failed Logins", "Successful Login", "Privilege Escalation"]
+    assert "T1110 Brute Force" in inc[0]["mitre"]
+    assert "T1548 Abuse Elevation" in inc[0]["mitre"]

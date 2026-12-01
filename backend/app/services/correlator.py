@@ -25,11 +25,13 @@ def correlate_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if has_fail and has_ok:
             sev = "critical" if has_priv else "high"
             stages = ["Failed Logins", "Successful Login"] + (["Privilege Escalation"] if has_priv else [])
+            mitre = ["T1110 Brute Force", "T1078 Valid Accounts"] + (["T1548 Abuse Elevation"] if has_priv else [])
             incidents.append({
                 "incident_id": f"INC-COMP-{host}-{user}",
                 "title": f"Potential Account Compromise: {user}@{host}",
                 "severity": sev,
                 "stages": stages,
+                "mitre": mitre,
                 "event_count": len(evs),
                 "evidence": [e.get("message", "") for e in evs[:5]],
             })
@@ -42,6 +44,7 @@ def correlate_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "title": f"Multi-Vector Activity (Web + SSH) from {ip}",
                 "severity": "high",
                 "stages": ["Web Probing", "Auth Targeting"],
+                "mitre": ["T1595 Active Scanning", "T1110 Brute Force"],
                 "event_count": len(evs),
                 "evidence": [e.get("message", "") for e in evs[:5]],
             })
