@@ -16,17 +16,20 @@
   input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:7px 11px;font-size:13px}
   input[type=text]{flex:1;min-width:180px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
   button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
+  button.tab-on{background:#10b981;color:#042f2e;border:none}
   button.active-btn{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
   .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px}
+  .chart-tabs{display:flex;gap:6px;align-items:center}.chart-tabs button{padding:5px 10px;font-size:12px}
   .hist-wrap{position:relative;user-select:none}
   .tooltip{position:fixed;pointer-events:none;background:#030712;border:1px solid #374151;border-radius:8px;padding:8px 10px;font-size:12px;z-index:60;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
   .legend{display:flex;gap:14px;font-size:12px;margin-top:8px;flex-wrap:wrap;align-items:center}
   .leg-item{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:3px 8px;border-radius:6px;border:1px solid transparent}
   .leg-item:hover{background:#1f2937}.leg-off{opacity:.38;text-decoration:line-through}
   .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
-  .grid{display:grid;grid-template-columns:2.5fr 1fr;gap:16px;margin-top:14px}
+  .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px;margin-top:14px}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
   th{color:var(--muted);font-weight:600;font-size:12px} tr:hover,.clickable:hover{background:#1f2937;cursor:pointer}
+  .clickable{border-radius:6px;padding:6px;transition:background .15s}
   .nowrap{white-space:nowrap} .sev{padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
   .critical{background:#450a0a;color:#fca5a5}.high{background:#431407;color:#fdba74}.medium{background:#422006;color:#fde047}.low{background:#172554;color:#93c5fd}
   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
@@ -50,21 +53,18 @@
 </header>
 <div class="wrap">
   <div class="kpis">
-    <div class="card"><div class="k-label">Visible Events</div><div class="k-val" id="kTotal">0</div></div>
-    <div class="card"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
+    <div class="card clickable" onclick="resetAll()"><div class="k-label">Visible Events</div><div class="k-val" id="kTotal">0</div></div>
+    <div class="card clickable" onclick="isolateSev('critical')"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
     <div class="card"><div class="k-label">Correlated Incidents</div><div class="k-val" id="kInc">0</div></div>
-    <div class="card"><div class="k-label">Active Bucket Interval</div><div class="k-val" id="kInterval" style="font-size:18px">-</div></div>
+    <div class="card"><div class="k-label">Interval / Platforms</div><div class="k-val" id="kInterval" style="font-size:15px">-</div></div>
   </div>
   <div class="toolbar">
     <input type="text" id="q" placeholder="Filter logs by keyword, service, host, or IP..." oninput="renderAll()">
     <select id="timeRange" onchange="onRangeChange()">
-      <option value="all">All Time</option>
-      <option value="15m">Last 15m</option>
-      <option value="1h">Last 1h</option>
-      <option value="24h">Last 24h</option>
-      <option value="7d">Last 7d</option>
+      <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
     </select>
     <select id="fPlat" onchange="renderAll()"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select>
+    <button class="sec" onclick="resetAll()">Reset</button>
     <button class="sec" id="rateBtn" onclick="toggleRate()">Y-Axis: Count</button>
     <button class="sec" id="resetZoomBtn" style="display:none" onclick="resetZoom()">Reset Zoom</button>
     <button class="sec" id="liveBtn" onclick="toggleLive()">Live: OFF</button>
@@ -74,8 +74,12 @@
 
   <div class="card">
     <div class="hist-head">
-      <div><strong>Event Timeline &amp; Log Histogram</strong> <span id="zoomLabel" style="color:var(--muted);font-size:12px;margin-left:8px">Drag across bars to zoom</span></div>
-      <div id="histStats" style="color:var(--muted);font-size:12px"></div>
+      <div><strong>Event Timeline &amp; Security Analytics</strong> <span id="zoomLabel" style="color:var(--muted);font-size:12px;margin-left:8px">Drag across bars to zoom</span></div>
+      <div class="chart-tabs">
+        <button id="tabBar" class="tab-on" onclick="setChartType('bar')">Stacked Bar</button>
+        <button id="tabLine" class="sec" onclick="setChartType('line')">Line / Area</button>
+        <button id="tabDonut" class="sec" onclick="setChartType('donut')">Severity Donut</button>
+      </div>
     </div>
     <div class="hist-wrap" id="histWrap">
       <svg id="histSvg" style="width:100%;height:190px;display:block"></svg>
@@ -90,7 +94,9 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Correlated Incidents</div><div id="incBox" style="color:var(--muted)">No correlated incidents.</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs</div><div id="topIps" style="color:var(--muted)">No data</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown (click to filter)</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs (click to filter)</div><div id="topIps" style="color:var(--muted)">No data</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div>
     </div>
   </div>
 </div>
@@ -109,7 +115,7 @@
 <script>
 const SEVS = ['critical','high','medium','low'];
 const SEV_COLOR = {critical:'#ef4444', high:'#f97316', medium:'#eab308', low:'#3b82f6'};
-let rawEvents = [], visibleEvents = [], annotations = [], hiddenSevs = new Set(), zoomWindow = null, useRate = false, liveTimer = null;
+let rawEvents = [], visibleEvents = [], annotations = [], hiddenSevs = new Set(), zoomWindow = null, useRate = false, chartType = 'bar', liveTimer = null;
 let dragStartX = null, dragCurrX = null, lastBuckets = [];
 
 function formatInterval(ms){
@@ -118,33 +124,27 @@ function formatInterval(ms){
   if (ms < 86400000) return Math.round(ms/3600000) + 'h';
   return Math.round(ms/86400000) + 'd';
 }
-
+function setChartType(t){
+  chartType = t;
+  ['bar','line','donut'].forEach(k=>{ document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).className = (k===t)?'tab-on':'sec'; });
+  renderChart(visibleEvents);
+}
 function buildBuckets(events, minTs, maxTs, nBuckets = 50){
-  const span = Math.max(10000, maxTs - minTs);
-  const step = span / nBuckets;
+  const span = Math.max(10000, maxTs - minTs), step = span / nBuckets;
   const buckets = Array.from({length: nBuckets}, (_, i) => ({
-    bucketStart: minTs + i * step,
-    bucketEnd: minTs + (i + 1) * step,
-    totalCount: 0,
-    countsByLevel: {critical:0, high:0, medium:0, low:0}
+    bucketStart: minTs + i * step, bucketEnd: minTs + (i + 1) * step,
+    totalCount: 0, countsByLevel: {critical:0, high:0, medium:0, low:0}
   }));
   for (const ev of events) {
-    const t = ev._ts;
-    if (t < minTs || t > maxTs) continue;
-    let idx = Math.floor((t - minTs) / step);
-    if (idx >= nBuckets) idx = nBuckets - 1;
-    if (idx < 0) idx = 0;
+    if (ev._ts < minTs || ev._ts > maxTs) continue;
+    let idx = Math.min(nBuckets - 1, Math.max(0, Math.floor((ev._ts - minTs) / step)));
     const sev = SEVS.includes(ev.severity) ? ev.severity : 'low';
-    buckets[idx].totalCount += 1;
-    buckets[idx].countsByLevel[sev] += 1;
+    buckets[idx].totalCount += 1; buckets[idx].countsByLevel[sev] += 1;
   }
   return {buckets, step};
 }
-
 function getFilteredEvents(){
-  const query = q.value.trim().toLowerCase();
-  const plat = fPlat.value;
-  const now = Date.now();
+  const query = q.value.trim().toLowerCase(), plat = fPlat.value, now = Date.now();
   const rangeMs = { '15m': 900e3, '1h': 3600e3, '24h': 86400e3, '7d': 7*86400e3 }[timeRange.value] || null;
   return rawEvents.filter(ev => {
     if (hiddenSevs.has(ev.severity)) return false;
@@ -158,56 +158,73 @@ function getFilteredEvents(){
     return true;
   });
 }
-
-function renderHistogram(events){
-  const svg = document.getElementById('histSvg');
-  const W = Math.max(600, svg.clientWidth || 960), H = 190, padL = 42, padR = 14, padT = 22, padB = 26;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
+function renderChart(events){
+  const svg = document.getElementById('histSvg'), W = Math.max(600, svg.clientWidth || 960), H = 190;
   if (!events.length) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#9ca3af" font-size="13">No matching events in selected window</text>`;
-    document.getElementById('kInterval').textContent = '-';
     return;
   }
+  if (chartType === 'donut') {
+    const counts = {critical:0,high:0,medium:0,low:0};
+    events.forEach(e=>{ counts[SEVS.includes(e.severity)?e.severity:'low']++; });
+    const entries = SEVS.map(k=>({k, v:counts[k], c:SEV_COLOR[k]})).filter(x=>x.v>0), total = events.length;
+    let offset = 0, r = 56, circ = 2 * Math.PI * r, cx = W/2, cy = 95;
+    const rings = entries.map(e => {
+      const len = (e.v / total) * circ;
+      const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${e.c}" stroke-width="24" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"><title>${e.k.toUpperCase()}: ${e.v}</title></circle>`;
+      offset += len; return seg;
+    }).join('');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = `${rings}<text x="${cx}" y="${cy-2}" text-anchor="middle" fill="#f3f4f6" font-size="20" font-weight="700">${total}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" fill="#9ca3af" font-size="11">events</text>`;
+    return;
+  }
+  const padL = 42, padR = 14, padT = 22, padB = 26, plotW = W - padL - padR, plotH = H - padT - padB;
   const times = events.map(e=>e._ts);
-  const minTs = zoomWindow ? zoomWindow[0] : Math.min(...times);
-  const maxTs = zoomWindow ? zoomWindow[1] : Math.max(...times);
+  const minTs = zoomWindow ? zoomWindow[0] : Math.min(...times), maxTs = zoomWindow ? zoomWindow[1] : Math.max(...times);
   const {buckets, step} = buildBuckets(events, minTs, maxTs, 50);
   lastBuckets = buckets;
-  document.getElementById('kInterval').textContent = formatInterval(step);
-  document.getElementById('histStats').textContent = `${new Date(minTs).toISOString().slice(11,19)} → ${new Date(maxTs).toISOString().slice(11,19)} UTC`;
+  const platCounts = {};
+  events.forEach(e=>{ platCounts[e.platform||'unknown'] = (platCounts[e.platform||'unknown']||0)+1; });
+  document.getElementById('kInterval').textContent = `${formatInterval(step)} • ` + Object.entries(platCounts).map(([k,v])=>`${k}:${v}`).join(' ');
 
   const secPerBucket = Math.max(1, step / 1000);
   const vals = buckets.map(b => useRate ? b.totalCount / secPerBucket : b.totalCount);
   const maxVal = Math.max(1, ...vals);
-  const bw = Math.max(3, (plotW / buckets.length) - 2);
-  const stepX = plotW / buckets.length;
-
   let out = `<line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#374151"/>`;
   out += `<text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="#9ca3af" font-size="10">${useRate ? maxVal.toFixed(2)+'/s' : maxVal}</text>`;
   out += `<text x="${padL-6}" y="${padT+plotH}" text-anchor="end" fill="#9ca3af" font-size="10">0</text>`;
 
-  buckets.forEach((b, i) => {
-    const x = padL + i * stepX + 1;
-    let yCursor = padT + plotH;
-    if (b.totalCount === 0) {
-      out += `<rect x="${x}" y="${padT+plotH-1}" width="${bw}" height="1" fill="#1f2937"/>`;
-    } else {
-      for (const sev of ['low','medium','high','critical']) {
-        const cnt = b.countsByLevel[sev];
-        if (!cnt) continue;
-        const val = useRate ? cnt / secPerBucket : cnt;
-        const segH = Math.max(2, (val / maxVal) * plotH);
-        yCursor -= segH;
-        out += `<rect x="${x}" y="${yCursor}" width="${bw}" height="${segH}" fill="${SEV_COLOR[sev]}" data-idx="${i}"/>`;
+  if (chartType === 'line') {
+    const pts = buckets.map((b, i) => ({
+      x: padL + (i / Math.max(1, buckets.length - 1)) * plotW,
+      y: padT + plotH - ((useRate ? b.totalCount / secPerBucket : b.totalCount) / maxVal) * plotH, b, i
+    }));
+    const poly = pts.map(p=>`${p.x},${p.y}`).join(' ');
+    out += `<polygon points="${pts[0].x},${padT+plotH} ${poly} ${pts[pts.length-1].x},${padT+plotH}" fill="rgba(56,189,248,0.18)"/>`;
+    out += `<polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
+    pts.forEach(p => {
+      if (p.b.totalCount > 0) out += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#38bdf8" data-idx="${p.i}"/>`;
+      if (p.i % 10 === 0 || p.i === buckets.length - 1) out += `<text x="${p.x}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(p.b.bucketStart).toISOString().slice(11,19)}</text>`;
+    });
+  } else {
+    const bw = Math.max(3, (plotW / buckets.length) - 2), stepX = plotW / buckets.length;
+    buckets.forEach((b, i) => {
+      const x = padL + i * stepX + 1;
+      let yCursor = padT + plotH;
+      if (b.totalCount === 0) out += `<rect x="${x}" y="${padT+plotH-1}" width="${bw}" height="1" fill="#1f2937"/>`;
+      else {
+        for (const sev of ['low','medium','high','critical']) {
+          const cnt = b.countsByLevel[sev]; if (!cnt) continue;
+          const segH = Math.max(2, ((useRate ? cnt / secPerBucket : cnt) / maxVal) * plotH);
+          yCursor -= segH;
+          out += `<rect x="${x}" y="${yCursor}" width="${bw}" height="${segH}" fill="${SEV_COLOR[sev]}" data-idx="${i}"/>`;
+        }
       }
-    }
-    out += `<rect x="${x}" y="${padT}" width="${bw}" height="${plotH}" fill="transparent" data-idx="${i}" class="hit-bar"/>`;
-    if (i % 10 === 0 || i === buckets.length - 1) {
-      out += `<text x="${x+bw/2}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(b.bucketStart).toISOString().slice(11,19)}</text>`;
-    }
-  });
-
+      out += `<rect x="${x}" y="${padT}" width="${bw}" height="${plotH}" fill="transparent" data-idx="${i}"/>`;
+      if (i % 10 === 0 || i === buckets.length - 1) out += `<text x="${x+bw/2}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(b.bucketStart).toISOString().slice(11,19)}</text>`;
+    });
+  }
   annotations.forEach(ann => {
     if (ann.ts >= minTs && ann.ts <= maxTs) {
       const ax = padL + ((ann.ts - minTs) / Math.max(1, maxTs - minTs)) * plotW;
@@ -215,29 +232,26 @@ function renderHistogram(events){
       out += `<rect x="${ax-26}" y="2" width="52" height="15" rx="4" fill="#881337"/><text x="${ax}" y="13" text-anchor="middle" fill="#fecdd3" font-size="9.5" font-weight="700">${ann.label}</text>`;
     }
   });
-
   if (dragStartX !== null && dragCurrX !== null) {
-    const sx = Math.min(dragStartX, dragCurrX), sw = Math.abs(dragCurrX - dragStartX);
-    out += `<rect x="${sx}" y="${padT}" width="${sw}" height="${plotH}" fill="rgba(16,185,129,0.22)" stroke="#10b981"/>`;
+    out += `<rect x="${Math.min(dragStartX, dragCurrX)}" y="${padT}" width="${Math.abs(dragCurrX - dragStartX)}" height="${plotH}" fill="rgba(16,185,129,0.22)" stroke="#10b981"/>`;
   }
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = out;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out;
 }
-
-function renderLegend(){
-  document.getElementById('legend').innerHTML = SEVS.map(s => {
-    const off = hiddenSevs.has(s) ? 'leg-off' : '';
-    return `<span class="leg-item ${off}" onclick="toggleSev('${s}')"><span class="dot" style="background:${SEV_COLOR[s]}"></span>${s.toUpperCase()}</span>`;
-  }).join('') + `<span style="color:var(--muted);font-size:11px;margin-left:auto">Click legend to isolate/hide severity</span>`;
-}
-
 function renderAll(){
   visibleEvents = getFilteredEvents();
   document.getElementById('kTotal').textContent = visibleEvents.length;
   document.getElementById('kCrit').textContent = visibleEvents.filter(e=>e.severity==='critical'||e.severity==='high').length;
   document.getElementById('streamCount').textContent = `(${visibleEvents.length} shown)`;
-  renderLegend();
-  renderHistogram(visibleEvents);
+  document.getElementById('legend').innerHTML = SEVS.map(s => `<span class="leg-item ${hiddenSevs.has(s)?'leg-off':''}" onclick="toggleSev('${s}')"><span class="dot" style="background:${SEV_COLOR[s]}"></span>${s.toUpperCase()}</span>`).join('') + `<span style="color:var(--muted);font-size:11px;margin-left:auto">Click legend to toggle severity</span>`;
+  renderChart(visibleEvents);
+
+  const sevCounts = {critical:0,high:0,medium:0,low:0};
+  visibleEvents.forEach(e=>{ sevCounts[SEVS.includes(e.severity)?e.severity:'low']++; });
+  const maxS = Math.max(1, ...Object.values(sevCounts));
+  document.getElementById('sevChart').innerHTML = SEVS.map(k => {
+    const v = sevCounts[k], col = SEV_COLOR[k], active = (hiddenSevs.size===3 && !hiddenSevs.has(k)) ? `outline:1px solid ${col};` : '';
+    return `<div class="clickable" style="${active}" onclick="isolateSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxS*100)}%;background:${col}"></div></div></div>`;
+  }).join('');
 
   const tb = document.getElementById('rows'); tb.innerHTML = '';
   visibleEvents.slice(0, 150).forEach(ev => {
@@ -246,15 +260,15 @@ function renderAll(){
     tr.onclick = () => openDrawer(ev);
     tb.appendChild(tr);
   });
-
   const ipCounts = {};
   visibleEvents.forEach(e => { if (e.source_ip) ipCounts[e.source_ip] = (ipCounts[e.source_ip]||0) + 1; });
   const top = Object.entries(ipCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
   document.getElementById('topIps').innerHTML = top.map(([ip,c])=>`<div class="clickable" style="display:flex;justify-content:space-between;padding:4px" onclick="q.value='${ip}';renderAll()"><span>${ip}</span><b>${c}</b></div>`).join('') || 'No IPs in view';
 }
-
 function toggleSev(s){ if (hiddenSevs.has(s)) hiddenSevs.delete(s); else hiddenSevs.add(s); renderAll(); }
-function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y-Axis: Rate (ev/s)' : 'Y-Axis: Count'; renderHistogram(visibleEvents); }
+function isolateSev(s){ if (hiddenSevs.size===3 && !hiddenSevs.has(s)) hiddenSevs.clear(); else { hiddenSevs=new Set(SEVS.filter(x=>x!==s)); } renderAll(); }
+function resetAll(){ q.value=''; fPlat.value=''; timeRange.value='all'; hiddenSevs.clear(); resetZoom(); }
+function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y-Axis: Rate (ev/s)' : 'Y-Axis: Count'; renderChart(visibleEvents); }
 function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; renderAll(); }
 function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
 function toggleLive(){
@@ -262,7 +276,6 @@ function toggleLive(){
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
   else { liveTimer = setInterval(fetchServerData, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec active-btn'; fetchServerData(); }
 }
-
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
   document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
@@ -271,7 +284,6 @@ function openDrawer(obj, title='Event Inspector', meta=''){
 }
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
-
 function exportData(fmt){
   if (!visibleEvents.length) return;
   let text = '', mime = 'application/json', ext = 'json';
@@ -279,43 +291,28 @@ function exportData(fmt){
   else { mime='text/csv'; ext='csv'; const cols=['timestamp','severity','platform','hostname','source','source_ip','username','message']; text=[cols.join(','),...visibleEvents.map(e=>cols.map(c=>`"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n'); }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=`logsentinel-events.${ext}`; a.click();
 }
-
 const svgEl = document.getElementById('histSvg'), tip = document.getElementById('tooltip');
-svgEl.addEventListener('mousedown', e => {
-  const r = svgEl.getBoundingClientRect();
-  dragStartX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width);
-  dragCurrX = dragStartX;
-});
+svgEl.addEventListener('mousedown', e => { if (chartType==='donut') return; const r = svgEl.getBoundingClientRect(); dragStartX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width); dragCurrX = dragStartX; });
 window.addEventListener('mousemove', e => {
   const r = svgEl.getBoundingClientRect();
-  if (dragStartX !== null) {
-    dragCurrX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width);
-    renderHistogram(visibleEvents);
-    return;
-  }
+  if (dragStartX !== null) { dragCurrX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width); renderChart(visibleEvents); return; }
   const idx = e.target?.getAttribute?.('data-idx');
   if (idx !== null && idx !== undefined && lastBuckets[idx]) {
     const b = lastBuckets[idx];
     tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
     tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} – ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>CRIT: ${b.countsByLevel.critical} | HIGH: ${b.countsByLevel.high} | MED: ${b.countsByLevel.medium} | LOW: ${b.countsByLevel.low}`;
-  } else { tip.style.display = 'none'; }
+  } else tip.style.display = 'none';
 });
 window.addEventListener('mouseup', () => {
   if (dragStartX !== null && dragCurrX !== null && Math.abs(dragCurrX - dragStartX) > 14 && lastBuckets.length) {
     const W = svgEl.viewBox.baseVal.width || 960, padL = 42, padR = 14, plotW = W - padL - padR;
     const minTs = lastBuckets[0].bucketStart, maxTs = lastBuckets[lastBuckets.length-1].bucketEnd;
-    const x1 = Math.max(0, Math.min(dragStartX, dragCurrX) - padL) / plotW;
-    const x2 = Math.min(1, Math.max(dragStartX, dragCurrX) - padL) / plotW;
-    if (x2 > x1) {
-      zoomWindow = [minTs + x1 * (maxTs - minTs), minTs + x2 * (maxTs - minTs)];
-      document.getElementById('resetZoomBtn').style.display = 'inline-block';
-      document.getElementById('zoomLabel').textContent = 'Zoomed view active';
-    }
+    const x1 = Math.max(0, Math.min(dragStartX, dragCurrX) - padL) / plotW, x2 = Math.min(1, Math.max(dragStartX, dragCurrX) - padL) / plotW;
+    if (x2 > x1) { zoomWindow = [minTs + x1 * (maxTs - minTs), minTs + x2 * (maxTs - minTs)]; document.getElementById('resetZoomBtn').style.display='inline-block'; document.getElementById('zoomLabel').textContent='Zoomed view active'; }
   }
   dragStartX = null; dragCurrX = null; renderAll();
 });
-window.addEventListener('resize', () => renderHistogram(visibleEvents));
-
+window.addEventListener('resize', () => renderChart(visibleEvents));
 function loadDemoStream(){
   const now = Date.now(), msgs = [
     ['low','auth','10.0.0.12','Accepted publickey for deploy port 51200'],
@@ -324,22 +321,21 @@ function loadDemoStream(){
     ['critical','json','10.0.0.5','Redis connection pool exhausted'],
   ];
   rawEvents = Array.from({length:160}, (_, i) => {
-    const gap = (i > 65 && i < 82) ? 600000 : 0;
-    const ts = now - (160 - i) * 20000 - gap;
+    const gap = (i > 65 && i < 82) ? 600000 : 0, ts = now - (160 - i) * 20000 - gap;
     const pick = msgs[(i % 13 === 0) ? 3 : (i % 5 === 0 ? 2 : (i % 3 === 0 ? 1 : 0))];
     return { id:`demo-${i}`, timestamp:new Date(ts).toISOString(), _ts:ts, severity:pick[0], platform:'linux', hostname:'prod-srv', source:pick[1], source_ip:pick[2], message:pick[3] };
   });
   annotations = [{ts: now - 40*20000, label:'Deploy'}, {ts: now - 13*20000, label:'Alert'}];
-  zoomWindow = null; timeRange.value = 'all';
-  renderAll();
+  zoomWindow = null; timeRange.value = 'all'; renderAll();
 }
-
 async function fetchServerData(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
   const evData = await (await fetch('/api/v1/events?limit=500')).json();
   rawEvents = (evData.events || []).map(e => ({...e, _ts: Date.parse(e.timestamp) || Date.now()}));
   annotations = rawEvents.filter(e=>e.severity==='critical').slice(0,3).map(e=>({ts:e._ts, label:'CRITICAL'}));
+  const ag = await (await fetch('/api/v1/agents')).json();
+  document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
   const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
@@ -352,12 +348,10 @@ async function fetchServerData(){
   });
   renderAll();
 }
-
 document.getElementById('uploadForm').onsubmit = async (e)=>{
   e.preventDefault();
   const fd = new FormData(); fd.append('file', upFile.files[0]); fd.append('platform', upPlatform.value);
-  await fetch('/api/v1/logs/upload', {method:'POST', body:fd});
-  fetchServerData();
+  await fetch('/api/v1/logs/upload', {method:'POST', body:fd}); fetchServerData();
 };
 fetchServerData();
 </script>
