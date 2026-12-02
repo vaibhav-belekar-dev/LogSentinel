@@ -12,7 +12,7 @@ from fastapi import Header, HTTPException
 from backend.app.services.agent_store import verify_api_key
 from backend.app.services.correlator import correlate_events
 from backend.app.services.win_enricher import enrich_windows_event
-from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events
+from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
 from logsentinel.detector import analyze_events
 from logsentinel.parsers import parse_line
 
@@ -58,7 +58,7 @@ async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"
 
 @app.get("/api/v1/events")
 async def get_events(q: str = "", platform: str = "", severity: str = "", source_ip: str = "", limit: int = 100) -> dict:
-    items = await search_events(q=q, platform=platform, severity=severity, source_ip=source_ip, limit=limit)
+    items = await search_events, timeline_histogram(q=q, platform=platform, severity=severity, source_ip=source_ip, limit=limit)
     return {"count": len(items), "events": items}
 
 @app.get("/api/v1/analytics/summary")
@@ -70,7 +70,7 @@ async def dashboard():
 
 @app.get("/api/v1/incidents")
 async def get_incidents() -> dict:
-    evs = await search_events(limit=500)
+    evs = await search_events, timeline_histogram(limit=500)
     inc = correlate_events(evs)
     return {"count": len(inc), "incidents": inc}
 
@@ -86,3 +86,7 @@ async def api_register_agent(req: AgentRegister) -> dict:
 async def api_list_agents() -> dict:
     items = list_agents()
     return {"count": len(items), "agents": items}
+
+@app.get("/api/v1/analytics/timeline")
+async def get_timeline(interval: str = "1h") -> dict:
+    return {"buckets": await timeline_histogram(interval)}

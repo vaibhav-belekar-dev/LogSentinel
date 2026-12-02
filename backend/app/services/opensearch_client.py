@@ -50,3 +50,12 @@ async def analytics_summary() -> dict:
         "by_platform": {b["key"]: b["doc_count"] for b in aggs.get("by_platform", {}).get("buckets", [])},
         "top_ips": [{"ip": b["key"], "count": b["doc_count"]} for b in aggs.get("top_ips", {}).get("buckets", [])],
     }
+async def timeline_histogram(interval: str = "1h") -> list[dict]:
+    body = {"size": 0, "aggs": {"over_time": {"date_histogram": {"field": "timestamp", "fixed_interval": interval, "min_doc_count": 1}}}}
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        resp = await client.post(f"{OPENSEARCH_URL}/logs-*/_search", json=body)
+        if resp.status_code == 404:
+            return []
+        resp.raise_for_status()
+        buckets = resp.json().get("aggregations", {}).get("over_time", {}).get("buckets", [])
+    return [{"time": b["key_as_string"], "count": b["doc_count"]} for b in buckets[-24:]]

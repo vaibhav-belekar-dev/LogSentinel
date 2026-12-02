@@ -24,3 +24,7 @@ def test_upload_search_and_analytics():
     summary = client.get("/api/v1/analytics/summary")
     assert summary.status_code == 200
     assert summary.json()["total_events"] >= 10
+def test_timeline_endpoint():
+    r = client.get("/api/v1/analytics/timeline")
+    assert r.status_code == 200
+    assert "buckets" in r.json()
