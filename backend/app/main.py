@@ -7,7 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
 from pydantic import BaseModel
 from backend.app.services.agent_store import list_agents, register_agent
+import os
+from fastapi import Header, HTTPException
+from backend.app.services.agent_store import verify_api_key
 from backend.app.services.correlator import correlate_events
+from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events
 from logsentinel.detector import analyze_events
 from logsentinel.parsers import parse_line
@@ -29,8 +33,12 @@ async def health() -> dict:
     return {"status": "ok", "service": "logsentinel-backend", "opensearch": status}
 
 @app.post("/api/v1/events/ingest")
-async def ingest_events(batch: IngestBatch) -> dict:
-    return {"indexed": await bulk_index_events(batch.events)}
+async def ingest_events(batch: IngestBatch, x_api_key: str | None = Header(default=None)) -> dict:
+    if os.getenv("REQUIRE_AGENT_KEY", "false").lower() == "true":
+        if not x_api_key or not verify_api_key(x_api_key):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+    enriched = [enrich_windows_event(ev) for ev in batch.events]
+    return {"indexed": await bulk_index_events(enriched)}
 
 @app.post("/api/v1/logs/upload")
 async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"), hostname: str = Form("uploaded-host")) -> dict:

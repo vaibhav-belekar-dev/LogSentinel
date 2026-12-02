@@ -33,3 +33,7 @@ def list_agents() -> list[dict]:
     with _conn() as c:
         rows = c.execute("SELECT agent_id, hostname, platform, registered_at FROM agents ORDER BY registered_at DESC").fetchall()
     return [dict(r) for r in rows]
+def verify_api_key(api_key: str) -> dict | None:
+    with _conn() as c:
+        row = c.execute("SELECT agent_id, hostname, platform FROM agents WHERE api_key = ?", (api_key,)).fetchone()
+    return dict(row) if row else None
