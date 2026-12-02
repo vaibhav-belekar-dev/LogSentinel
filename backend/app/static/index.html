@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LogSentinel SIEM — Discover & Lens</title>
+<title>LogSentinel SIEM â€” Discover & Lens</title>
 <style>
   :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981;--critical:#ef4444;--high:#f97316;--medium:#eab308;--low:#3b82f6}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
@@ -63,7 +63,7 @@
     <select id="timeRange" onchange="onRangeChange()">
       <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
     </select>
-    <select id="fPlat" onchange="renderAll()"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select>
+    <select id="fPlat" onchange="renderAll()"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select><select id="fSev" onchange="onSevSelect()"><option value="">All Severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><input type="text" id="fIp" placeholder="Source IP" style="max-width:140px" oninput="renderAll()">
     <button class="sec" onclick="resetAll()">Reset</button>
     <button class="sec" id="rateBtn" onclick="toggleRate()">Y-Axis: Count</button>
     <button class="sec" id="resetZoomBtn" style="display:none" onclick="resetZoom()">Reset Zoom</button>
@@ -148,7 +148,7 @@ function getFilteredEvents(){
   const rangeMs = { '15m': 900e3, '1h': 3600e3, '24h': 86400e3, '7d': 7*86400e3 }[timeRange.value] || null;
   return rawEvents.filter(ev => {
     if (hiddenSevs.has(ev.severity)) return false;
-    if (plat && ev.platform !== plat) return false;
+    if (plat && ev.platform !== plat) return false; if (fSev.value && ev.severity !== fSev.value) return false; if (fIp.value.trim() && !(ev.source_ip||"").includes(fIp.value.trim())) return false;
     if (rangeMs && (now - ev._ts) > rangeMs) return false;
     if (zoomWindow && (ev._ts < zoomWindow[0] || ev._ts > zoomWindow[1])) return false;
     if (query) {
@@ -186,7 +186,7 @@ function renderChart(events){
   lastBuckets = buckets;
   const platCounts = {};
   events.forEach(e=>{ platCounts[e.platform||'unknown'] = (platCounts[e.platform||'unknown']||0)+1; });
-  document.getElementById('kInterval').textContent = `${formatInterval(step)} • ` + Object.entries(platCounts).map(([k,v])=>`${k}:${v}`).join(' ');
+  document.getElementById('kInterval').textContent = `${formatInterval(step)} â€¢ ` + Object.entries(platCounts).map(([k,v])=>`${k}:${v}`).join(' ');
 
   const secPerBucket = Math.max(1, step / 1000);
   const vals = buckets.map(b => useRate ? b.totalCount / secPerBucket : b.totalCount);
@@ -267,7 +267,7 @@ function renderAll(){
 }
 function toggleSev(s){ if (hiddenSevs.has(s)) hiddenSevs.delete(s); else hiddenSevs.add(s); renderAll(); }
 function isolateSev(s){ if (hiddenSevs.size===3 && !hiddenSevs.has(s)) hiddenSevs.clear(); else { hiddenSevs=new Set(SEVS.filter(x=>x!==s)); } renderAll(); }
-function resetAll(){ q.value=''; fPlat.value=''; timeRange.value='all'; hiddenSevs.clear(); resetZoom(); }
+function onSevSelect(){ hiddenSevs.clear(); renderAll(); } function resetAll(){ q.value=''; fPlat.value=''; fSev.value=''; fIp.value=''; timeRange.value='all'; hiddenSevs.clear(); resetZoom(); }
 function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y-Axis: Rate (ev/s)' : 'Y-Axis: Count'; renderChart(visibleEvents); }
 function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; renderAll(); }
 function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
@@ -278,7 +278,7 @@ function toggleLive(){
 }
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
-  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
+  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} â€¢ ${obj.hostname||''} â€¢ ${obj.source||''} â€¢ ${obj.timestamp||''}`;
   document.getElementById('inspector').textContent = JSON.stringify(obj, null, 2);
   document.getElementById('drawer').classList.add('open'); document.getElementById('backdrop').classList.add('open');
 }
@@ -300,17 +300,17 @@ window.addEventListener('mousemove', e => {
   if (idx !== null && idx !== undefined && lastBuckets[idx]) {
     const b = lastBuckets[idx];
     tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
-    tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} – ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>CRIT: ${b.countsByLevel.critical} | HIGH: ${b.countsByLevel.high} | MED: ${b.countsByLevel.medium} | LOW: ${b.countsByLevel.low}`;
+    tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} â€“ ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>CRIT: ${b.countsByLevel.critical} | HIGH: ${b.countsByLevel.high} | MED: ${b.countsByLevel.medium} | LOW: ${b.countsByLevel.low}`;
   } else tip.style.display = 'none';
 });
-window.addEventListener('mouseup', () => {
+window.addEventListener('mouseup', () => { if (dragStartX === null) return;
   if (dragStartX !== null && dragCurrX !== null && Math.abs(dragCurrX - dragStartX) > 14 && lastBuckets.length) {
     const W = svgEl.viewBox.baseVal.width || 960, padL = 42, padR = 14, plotW = W - padL - padR;
     const minTs = lastBuckets[0].bucketStart, maxTs = lastBuckets[lastBuckets.length-1].bucketEnd;
     const x1 = Math.max(0, Math.min(dragStartX, dragCurrX) - padL) / plotW, x2 = Math.min(1, Math.max(dragStartX, dragCurrX) - padL) / plotW;
     if (x2 > x1) { zoomWindow = [minTs + x1 * (maxTs - minTs), minTs + x2 * (maxTs - minTs)]; document.getElementById('resetZoomBtn').style.display='inline-block'; document.getElementById('zoomLabel').textContent='Zoomed view active'; }
   }
-  dragStartX = null; dragCurrX = null; renderAll();
+  const wasDrag = Math.abs((dragCurrX||0) - (dragStartX||0)) > 14; dragStartX = null; dragCurrX = null; if (wasDrag) renderAll();
 });
 window.addEventListener('resize', () => renderChart(visibleEvents));
 function loadDemoStream(){
@@ -343,7 +343,7 @@ async function fetchServerData(){
   inc.incidents.forEach(i=>{
     const div = document.createElement('div'); div.className = 'clickable'; div.style.borderBottom = '1px solid var(--border)';
     div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
-    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
+    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} â€¢ ${i.severity.toUpperCase()}`);
     incBox.appendChild(div);
   });
   renderAll();
