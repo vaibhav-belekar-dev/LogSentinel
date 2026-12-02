@@ -96,7 +96,7 @@
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Correlated Incidents</div><div id="incBox" style="color:var(--muted)">No correlated incidents.</div></div>
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown (click to filter)</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs (click to filter)</div><div id="topIps" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div><div class="card"><div style="font-weight:700;margin-bottom:8px">Custom Detection Rules</div><form id="ruleForm" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"><input id="rTitle" placeholder="Rule title (e.g. Mimikatz)" required><div style="display:flex;gap:6px"><select id="rSev"><option value="critical">Critical</option><option value="high" selected>High</option><option value="medium">Medium</option><option value="low">Low</option></select><input id="rPat" placeholder="Regex pattern" required style="flex:1"></div><button type="submit">Add Rule</button></form><div id="rulesBox" style="color:var(--muted);font-size:12px">No custom rules</div></div>
     </div>
   </div>
 </div>
@@ -274,7 +274,9 @@ function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn')
 function toggleLive(){
   const btn = document.getElementById('liveBtn');
   if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
-  else { liveTimer = setInterval(fetchServerData, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec active-btn'; fetchServerData(); }
+  else { liveTimer = setInterval(fetchServerData, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec active-btn'; async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
+document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
+fetchServerData(); }
 }
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
@@ -334,7 +336,7 @@ async function fetchServerData(){
   const evData = await (await fetch('/api/v1/events?limit=500')).json();
   rawEvents = (evData.events || []).map(e => ({...e, _ts: Date.parse(e.timestamp) || Date.now()}));
   annotations = rawEvents.filter(e=>e.severity==='critical').slice(0,3).map(e=>({ts:e._ts, label:'CRITICAL'}));
-  const ag = await (await fetch('/api/v1/agents')).json();
+  const rl = await (await fetch('/api/v1/rules')).json(); document.getElementById('rulesBox').innerHTML = rl.rules.length ? rl.rules.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)"><span><span class="sev ${r.severity}">${r.severity}</span> <b>${r.title}</b></span><button class="sec" style="padding:2px 6px;font-size:11px" onclick="delRule('${r.rule_id}')">x</button></div>`).join('') : 'No custom rules'; const ag = await (await fetch('/api/v1/agents')).json();
   document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
@@ -351,8 +353,12 @@ async function fetchServerData(){
 document.getElementById('uploadForm').onsubmit = async (e)=>{
   e.preventDefault();
   const fd = new FormData(); fd.append('file', upFile.files[0]); fd.append('platform', upPlatform.value);
-  await fetch('/api/v1/logs/upload', {method:'POST', body:fd}); fetchServerData();
+  await fetch('/api/v1/logs/upload', {method:'POST', body:fd}); async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
+document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
+fetchServerData();
 };
+async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
+document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
 fetchServerData();
 </script>
 </body>

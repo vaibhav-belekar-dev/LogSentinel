@@ -10,6 +10,7 @@ from backend.app.services.agent_store import list_agents, register_agent
 import os
 from fastapi import Header, HTTPException
 from backend.app.services.agent_store import verify_api_key
+from backend.app.services.rules_store import add_rule, delete_rule, list_rules
 from backend.app.services.correlator import correlate_events
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -90,3 +91,25 @@ async def api_list_agents() -> dict:
 @app.get("/api/v1/analytics/timeline")
 async def get_timeline(interval: str = "1h") -> dict:
     return {"buckets": await timeline_histogram(interval)}
+
+class RuleCreate(BaseModel):
+    title: str
+    severity: str = "high"
+    pattern: str
+    threshold: int = 1
+
+@app.get("/api/v1/rules")
+async def api_list_rules() -> dict:
+    items = list_rules()
+    return {"count": len(items), "rules": items}
+
+@app.post("/api/v1/rules")
+async def api_add_rule(req: RuleCreate) -> dict:
+    try:
+        return add_rule(req.title, req.severity, req.pattern, req.threshold)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid rule: {exc}")
+
+@app.delete("/api/v1/rules/{rule_id}")
+async def api_delete_rule(rule_id: str) -> dict:
+    return {"deleted": delete_rule(rule_id)}

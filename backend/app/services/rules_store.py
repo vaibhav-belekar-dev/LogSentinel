@@ -1,0 +1,35 @@
+import os, re, sqlite3
+from uuid import uuid4
+
+DB_PATH = os.getenv("META_DB_PATH", "logsentinel_meta.db")
+
+def _conn() -> sqlite3.Connection:
+    c = sqlite3.connect(DB_PATH)
+    c.row_factory = sqlite3.Row
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS custom_rules (
+            rule_id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            pattern TEXT NOT NULL,
+            threshold INTEGER NOT NULL DEFAULT 1
+        )
+    """)
+    return c
+
+def add_rule(title: str, severity: str, pattern: str, threshold: int = 1) -> dict:
+    re.compile(pattern)
+    rid = f"RULE-{uuid4().hex[:6].upper()}"
+    sev = severity.lower()
+    with _conn() as c:
+        c.execute("INSERT INTO custom_rules (rule_id, title, severity, pattern, threshold) VALUES (?, ?, ?, ?, ?)", (rid, title, sev, pattern, threshold))
+    return {"rule_id": rid, "title": title, "severity": sev, "pattern": pattern, "threshold": threshold}
+
+def list_rules() -> list[dict]:
+    with _conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM custom_rules").fetchall()]
+
+def delete_rule(rule_id: str) -> bool:
+    with _conn() as c:
+        cur = c.execute("DELETE FROM custom_rules WHERE rule_id = ?", (rule_id,))
+    return cur.rowcount > 0
