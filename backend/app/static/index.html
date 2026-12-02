@@ -6,16 +6,17 @@
 <style>
   :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-  header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border);background:#0f172a}
+  header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border);background:#0f172a;flex-wrap:wrap;gap:10px}
   .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}.pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7}
   .wrap{max-width:1440px;margin:0 auto;padding:20px 24px}
   .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
   .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
   .k-label{color:var(--muted);font-size:12px;margin-bottom:6px}.k-val{font-size:24px;font-weight:700}
-  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;align-items:center}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
   input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:8px 12px;font-size:13px}
-  input[type=text]{flex:1;min-width:200px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
+  input[type=text]{flex:1;min-width:180px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
   button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
+  button.live-on{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
   .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
   th{color:var(--muted);font-weight:600;font-size:12px} tr:hover,.clickable:hover{background:#1f2937;cursor:pointer}
@@ -49,11 +50,18 @@
     <input type="text" id="q" placeholder="Search logs (e.g. Redis, sshd, /.env, Failed password)...">
     <select id="fPlat"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select>
     <select id="fSev"><option value="">All Severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
-    <input type="text" id="fIp" placeholder="Source IP" style="max-width:150px">
+    <input type="text" id="fIp" placeholder="Source IP" style="max-width:140px">
     <button onclick="loadAll()">Search</button>
     <button class="sec" onclick="resetFilters()">Reset</button>
+    <button class="sec" id="liveBtn" onclick="toggleLive()">Live: OFF</button>
+    <button class="sec" onclick="exportData('json')">Export JSON</button>
+    <button class="sec" onclick="exportData('csv')">Export CSV</button>
   </div>
-  <div class="card" style="margin-bottom:16px"><div style="font-weight:700;margin-bottom:8px">Event Timeline (UTC)</div><div id="timelineChart" style="display:flex;align-items:flex-end;gap:4px;height:72px;color:var(--muted)">No timeline data</div></div><div class="grid">
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:8px">Event Timeline (UTC)</div>
+    <div id="timelineChart" style="display:flex;align-items:flex-end;gap:4px;height:72px;color:var(--muted)">No timeline data</div>
+  </div>
+  <div class="grid">
     <div class="card" style="overflow-x:auto">
       <div style="font-weight:700;margin-bottom:10px">Event Explorer</div>
       <table><thead><tr><th>Time (UTC)</th><th>Severity</th><th>Source</th><th>IP</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table>
@@ -76,9 +84,11 @@
   <pre id="inspector"></pre>
 </aside>
 <script>
+let lastEvents = [];
+let liveTimer = null;
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
-  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} â€¢ ${obj.hostname||''} â€¢ ${obj.source||''} â€¢ ${obj.timestamp||''}`;
+  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
   document.getElementById('inspector').textContent = JSON.stringify(obj, null, 2);
   document.getElementById('drawer').classList.add('open');
   document.getElementById('backdrop').classList.add('open');
@@ -90,6 +100,25 @@ function closeDrawer(){
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 function filterSev(sev){ fSev.value = (fSev.value === sev) ? '' : sev; loadAll(); }
 function filterIp(ip){ fIp.value = (fIp.value === ip) ? '' : ip; loadAll(); }
+function toggleLive(){
+  const btn = document.getElementById('liveBtn');
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
+  else { liveTimer = setInterval(loadAll, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec live-on'; loadAll(); }
+}
+function exportData(fmt){
+  if (!lastEvents.length) return;
+  let text = '', mime = 'application/json', ext = 'json';
+  if (fmt === 'json') { text = JSON.stringify(lastEvents, null, 2); }
+  else {
+    mime = 'text/csv'; ext = 'csv';
+    const cols = ['timestamp','severity','platform','hostname','source','source_ip','username','message'];
+    text = [cols.join(','), ...lastEvents.map(e => cols.map(c => `"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n');
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: mime}));
+  a.download = `logsentinel-events.${ext}`;
+  a.click();
+}
 async function loadAll(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
@@ -106,7 +135,10 @@ async function loadAll(){
   document.getElementById('topIps').innerHTML = s.top_ips.map(x=>`<div class="clickable" style="display:flex;justify-content:space-between" onclick="filterIp('${x.ip}')"><span>${x.ip}</span><b>${x.count}</b></div>`).join('') || 'No IPs indexed';
   const ag = await (await fetch('/api/v1/agents')).json();
   document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
-  const tl = await (await fetch('/api/v1/analytics/timeline')).json(); const maxTl = Math.max(1, ...(tl.buckets||[]).map(b=>b.count)); document.getElementById('timelineChart').innerHTML = (tl.buckets||[]).length ? tl.buckets.map(b=><div title="${b.time}: ${b.count} events" style="flex:1;min-width:8px;height:${Math.max(8,Math.round(b.count/maxTl*100))}%;background:var(--accent);border-radius:3px 3px 0 0"></div>).join('') : 'No timeline data'; const inc = await (await fetch('/api/v1/incidents')).json();
+  const tl = await (await fetch('/api/v1/analytics/timeline')).json();
+  const maxTl = Math.max(1, ...(tl.buckets||[]).map(b=>b.count));
+  document.getElementById('timelineChart').innerHTML = (tl.buckets||[]).length ? tl.buckets.map(b=>`<div title="${b.time}: ${b.count} events" style="flex:1;min-width:8px;height:${Math.max(8,Math.round(b.count/maxTl*100))}%;background:var(--accent);border-radius:3px 3px 0 0"></div>`).join('') : 'No timeline data';
+  const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
   const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
   if (!inc.incidents.length) { incBox.textContent = 'No correlated incidents.'; }
@@ -115,13 +147,14 @@ async function loadAll(){
     div.className = 'clickable';
     div.style.borderBottom = '1px solid var(--border)';
     div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
-    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} â€¢ ${i.severity.toUpperCase()}`);
+    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
     incBox.appendChild(div);
   });
   const params = new URLSearchParams({q:q.value,platform:fPlat.value,severity:fSev.value,source_ip:fIp.value,limit:100});
   const data = await (await fetch('/api/v1/events?' + params)).json();
+  lastEvents = data.events || [];
   const tb = document.getElementById('rows'); tb.innerHTML = '';
-  data.events.forEach(ev=>{
+  lastEvents.forEach(ev=>{
     const tr = document.createElement('tr');
     tr.innerHTML = `<td class="nowrap">${(ev.timestamp||'').slice(0,19)}</td><td><span class="sev ${ev.severity}">${ev.severity}</span></td><td class="nowrap">${ev.source}</td><td class="nowrap">${ev.source_ip||'-'}</td><td>${ev.message}</td>`;
     tr.onclick = () => openDrawer(ev);
