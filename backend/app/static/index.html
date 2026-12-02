@@ -2,32 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LogSentinel SIEM Console</title>
+<title>LogSentinel SIEM — Discover & Lens</title>
 <style>
-  :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981;--crit:#ef4444;--high:#f97316;--med:#eab308;--low:#3b82f6}
+  :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981;--critical:#ef4444;--high:#f97316;--medium:#eab308;--low:#3b82f6}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-  header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border);background:#0f172a;flex-wrap:wrap;gap:10px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;border-bottom:1px solid var(--border);background:#0f172a;flex-wrap:wrap;gap:10px}
   .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}.pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7}
-  .wrap{max-width:1440px;margin:0 auto;padding:20px 24px}
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .wrap{max-width:1460px;margin:0 auto;padding:16px 24px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
   .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
-  .k-label{color:var(--muted);font-size:12px;margin-bottom:6px}.k-val{font-size:24px;font-weight:700}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
-  input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:8px 12px;font-size:13px}
+  .k-label{color:var(--muted);font-size:12px;margin-bottom:4px}.k-val{font-size:22px;font-weight:700}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:7px 11px;font-size:13px}
   input[type=text]{flex:1;min-width:180px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
   button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
-  button.tab-on{background:#10b981;color:#042f2e;border:none}
-  button.live-on{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
-  .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px}
-  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+  button.active-btn{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
+  .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px}
+  .hist-wrap{position:relative;user-select:none}
+  .tooltip{position:fixed;pointer-events:none;background:#030712;border:1px solid #374151;border-radius:8px;padding:8px 10px;font-size:12px;z-index:60;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .legend{display:flex;gap:14px;font-size:12px;margin-top:8px;flex-wrap:wrap;align-items:center}
+  .leg-item{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:3px 8px;border-radius:6px;border:1px solid transparent}
+  .leg-item:hover{background:#1f2937}.leg-off{opacity:.38;text-decoration:line-through}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .grid{display:grid;grid-template-columns:2.5fr 1fr;gap:16px;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
   th{color:var(--muted);font-weight:600;font-size:12px} tr:hover,.clickable:hover{background:#1f2937;cursor:pointer}
-  .clickable{border-radius:6px;padding:6px;transition:background .15s}
-  .nowrap{white-space:nowrap} .sev{padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
+  .nowrap{white-space:nowrap} .sev{padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
   .critical{background:#450a0a;color:#fca5a5}.high{background:#431407;color:#fdba74}.medium{background:#422006;color:#fde047}.low{background:#172554;color:#93c5fd}
-  .chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
-  .chart-tabs{display:flex;gap:6px}.chart-tabs button{padding:5px 10px;font-size:12px}
-  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
-  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
   .backdrop.open{opacity:1;pointer-events:auto}
   .drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,92vw);background:#0f172a;border-left:1px solid var(--border);padding:20px;transform:translateX(100%);transition:transform .22s ease;z-index:50;display:flex;flex-direction:column;gap:12px}
@@ -38,55 +39,63 @@
 <body>
 <header>
   <div class="brand">LogSentinel SIEM <span id="osBadge" class="pill">OpenSearch: checking...</span></div>
-  <form id="uploadForm" style="display:flex;gap:8px;align-items:center">
-    <select id="upPlatform"><option value="linux">Linux</option><option value="windows">Windows</option></select>
-    <input type="file" id="upFile" required style="padding:5px">
-    <button type="submit">Upload &amp; Analyze</button>
-  </form>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="sec" onclick="loadDemoStream()">Load Demo Stream</button>
+    <form id="uploadForm" style="display:flex;gap:8px;align-items:center">
+      <select id="upPlatform"><option value="linux">Linux</option><option value="windows">Windows</option></select>
+      <input type="file" id="upFile" required style="padding:4px">
+      <button type="submit">Upload &amp; Analyze</button>
+    </form>
+  </div>
 </header>
 <div class="wrap">
   <div class="kpis">
-    <div class="card clickable" onclick="resetFilters()"><div class="k-label">Total Events</div><div class="k-val" id="kTotal">0</div></div>
-    <div class="card clickable" onclick="filterSev('critical')"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
+    <div class="card"><div class="k-label">Visible Events</div><div class="k-val" id="kTotal">0</div></div>
+    <div class="card"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
     <div class="card"><div class="k-label">Correlated Incidents</div><div class="k-val" id="kInc">0</div></div>
-    <div class="card"><div class="k-label">Platforms</div><div class="k-val" id="kPlat" style="font-size:16px">-</div></div>
+    <div class="card"><div class="k-label">Active Bucket Interval</div><div class="k-val" id="kInterval" style="font-size:18px">-</div></div>
   </div>
   <div class="toolbar">
-    <input type="text" id="q" placeholder="Search logs (e.g. Redis, sshd, /.env, Failed password)...">
-    <select id="fPlat"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select>
-    <select id="fSev"><option value="">All Severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
-    <input type="text" id="fIp" placeholder="Source IP" style="max-width:140px">
-    <button onclick="loadAll()">Search</button>
-    <button class="sec" onclick="resetFilters()">Reset</button>
+    <input type="text" id="q" placeholder="Filter logs by keyword, service, host, or IP..." oninput="renderAll()">
+    <select id="timeRange" onchange="onRangeChange()">
+      <option value="all">All Time</option>
+      <option value="15m">Last 15m</option>
+      <option value="1h">Last 1h</option>
+      <option value="24h">Last 24h</option>
+      <option value="7d">Last 7d</option>
+    </select>
+    <select id="fPlat" onchange="renderAll()"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select>
+    <button class="sec" id="rateBtn" onclick="toggleRate()">Y-Axis: Count</button>
+    <button class="sec" id="resetZoomBtn" style="display:none" onclick="resetZoom()">Reset Zoom</button>
     <button class="sec" id="liveBtn" onclick="toggleLive()">Live: OFF</button>
     <button class="sec" onclick="exportData('json')">Export JSON</button>
     <button class="sec" onclick="exportData('csv')">Export CSV</button>
   </div>
-  <div class="card" style="margin-bottom:16px">
-    <div class="chart-head">
-      <div><strong>Security Analytics &amp; Event Timeline (UTC)</strong> <span id="chartSub" style="color:var(--muted);font-size:12px;margin-left:8px"></span></div>
-      <div class="chart-tabs">
-        <button id="tabBar" class="tab-on" onclick="setChartType('bar')">Bar Chart</button>
-        <button id="tabLine" class="sec" onclick="setChartType('line')">Line / Area</button>
-        <button id="tabDonut" class="sec" onclick="setChartType('donut')">Severity Donut</button>
-      </div>
+
+  <div class="card">
+    <div class="hist-head">
+      <div><strong>Event Timeline &amp; Log Histogram</strong> <span id="zoomLabel" style="color:var(--muted);font-size:12px;margin-left:8px">Drag across bars to zoom</span></div>
+      <div id="histStats" style="color:var(--muted);font-size:12px"></div>
     </div>
-    <div id="chartArea" style="min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted)">Loading chart...</div>
-    <div class="legend" id="chartLegend"></div>
+    <div class="hist-wrap" id="histWrap">
+      <svg id="histSvg" style="width:100%;height:190px;display:block"></svg>
+    </div>
+    <div class="legend" id="legend"></div>
   </div>
+
   <div class="grid">
     <div class="card" style="overflow-x:auto">
-      <div style="font-weight:700;margin-bottom:10px">Event Explorer</div>
-      <table><thead><tr><th>Time (UTC)</th><th>Severity</th><th>Source</th><th>IP</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table>
+      <div style="font-weight:700;margin-bottom:10px">Event Stream <span id="streamCount" style="color:var(--muted);font-weight:400;font-size:12px"></span></div>
+      <table><thead><tr><th>Timestamp (UTC)</th><th>Severity</th><th>Source</th><th>IP</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
-    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
       <div class="card"><div style="font-weight:700;margin-bottom:8px">Correlated Incidents</div><div id="incBox" style="color:var(--muted)">No correlated incidents.</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown (click to filter)</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs (click to filter)</div><div id="topIps" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs</div><div id="topIps" style="color:var(--muted)">No data</div></div>
     </div>
   </div>
 </div>
+
+<div id="tooltip" class="tooltip"></div>
 <div id="backdrop" class="backdrop" onclick="closeDrawer()"></div>
 <aside id="drawer" class="drawer">
   <div style="display:flex;justify-content:space-between;align-items:center">
@@ -96,144 +105,261 @@
   <div id="drawerMeta" style="color:var(--muted);font-size:12px"></div>
   <pre id="inspector"></pre>
 </aside>
-<script>
-const SEV_COLORS = {critical:'#ef4444', high:'#f97316', medium:'#eab308', low:'#3b82f6'};
-const BAR_PALETTE = ['#10b981','#3b82f6','#8b5cf6','#f59e0b','#ec4899','#06b6d4'];
-let lastEvents = [], lastBuckets = [], lastSummary = {total_events:0,by_severity:{}}, chartType = 'bar', liveTimer = null;
 
-function setChartType(t){
-  chartType = t;
-  ['bar','line','donut'].forEach(k=>{
-    const el = document.getElementById('tab' + k[0].toUpperCase() + k.slice(1));
-    el.className = (k === t) ? 'tab-on' : 'sec';
-  });
-  renderChart();
+<script>
+const SEVS = ['critical','high','medium','low'];
+const SEV_COLOR = {critical:'#ef4444', high:'#f97316', medium:'#eab308', low:'#3b82f6'};
+let rawEvents = [], visibleEvents = [], annotations = [], hiddenSevs = new Set(), zoomWindow = null, useRate = false, liveTimer = null;
+let dragStartX = null, dragCurrX = null, lastBuckets = [];
+
+function formatInterval(ms){
+  if (ms < 60000) return Math.max(1, Math.round(ms/1000)) + 's';
+  if (ms < 3600000) return Math.round(ms/60000) + 'm';
+  if (ms < 86400000) return Math.round(ms/3600000) + 'h';
+  return Math.round(ms/86400000) + 'd';
 }
-function renderChart(){
-  const area = document.getElementById('chartArea');
-  const legend = document.getElementById('chartLegend');
-  const sub = document.getElementById('chartSub');
-  if (chartType === 'donut') {
-    const entries = ['critical','high','medium','low'].map(k=>({k, v:lastSummary.by_severity[k]||0, c:SEV_COLORS[k]})).filter(x=>x.v>0);
-    const total = entries.reduce((a,b)=>a+b.v,0);
-    sub.textContent = 'Distribution of indexed events by severity';
-    if (!total) { area.innerHTML = 'No severity data'; legend.innerHTML = ''; return; }
-    let offset = 0, r = 52, circ = 2 * Math.PI * r;
-    const rings = entries.map(e => {
-      const len = (e.v / total) * circ;
-      const seg = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${e.c}" stroke-width="20" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 75 75)"/>`;
-      offset += len; return seg;
-    }).join('');
-    area.innerHTML = `<svg width="150" height="150" viewBox="0 0 150 150">${rings}<text x="75" y="72" text-anchor="middle" fill="#f3f4f6" font-size="18" font-weight="700">${total}</text><text x="75" y="90" text-anchor="middle" fill="#9ca3af" font-size="11">events</text></svg>`;
-    legend.innerHTML = entries.map(e=>`<span><span class="dot" style="background:${e.c}"></span>${e.k.toUpperCase()}: <b>${e.v}</b> (${Math.round(e.v/total*100)}%)</span>`).join('');
+
+function buildBuckets(events, minTs, maxTs, nBuckets = 50){
+  const span = Math.max(10000, maxTs - minTs);
+  const step = span / nBuckets;
+  const buckets = Array.from({length: nBuckets}, (_, i) => ({
+    bucketStart: minTs + i * step,
+    bucketEnd: minTs + (i + 1) * step,
+    totalCount: 0,
+    countsByLevel: {critical:0, high:0, medium:0, low:0}
+  }));
+  for (const ev of events) {
+    const t = ev._ts;
+    if (t < minTs || t > maxTs) continue;
+    let idx = Math.floor((t - minTs) / step);
+    if (idx >= nBuckets) idx = nBuckets - 1;
+    if (idx < 0) idx = 0;
+    const sev = SEVS.includes(ev.severity) ? ev.severity : 'low';
+    buckets[idx].totalCount += 1;
+    buckets[idx].countsByLevel[sev] += 1;
+  }
+  return {buckets, step};
+}
+
+function getFilteredEvents(){
+  const query = q.value.trim().toLowerCase();
+  const plat = fPlat.value;
+  const now = Date.now();
+  const rangeMs = { '15m': 900e3, '1h': 3600e3, '24h': 86400e3, '7d': 7*86400e3 }[timeRange.value] || null;
+  return rawEvents.filter(ev => {
+    if (hiddenSevs.has(ev.severity)) return false;
+    if (plat && ev.platform !== plat) return false;
+    if (rangeMs && (now - ev._ts) > rangeMs) return false;
+    if (zoomWindow && (ev._ts < zoomWindow[0] || ev._ts > zoomWindow[1])) return false;
+    if (query) {
+      const hay = `${ev.message||''} ${ev.source||''} ${ev.hostname||''} ${ev.source_ip||''}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+}
+
+function renderHistogram(events){
+  const svg = document.getElementById('histSvg');
+  const W = Math.max(600, svg.clientWidth || 960), H = 190, padL = 42, padR = 14, padT = 22, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  if (!events.length) {
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#9ca3af" font-size="13">No matching events in selected window</text>`;
+    document.getElementById('kInterval').textContent = '-';
     return;
   }
-  if (!lastBuckets.length) { area.innerHTML = 'No timeline data'; legend.innerHTML = ''; sub.textContent = ''; return; }
-  const W = 900, H = 150, padL = 36, padB = 26, padT = 20, maxV = Math.max(1, ...lastBuckets.map(b=>b.count));
-  const plotW = W - padL - 20, plotH = H - padB - padT;
-  sub.textContent = `Hourly event volume (${lastBuckets.length} bucket${lastBuckets.length>1?'s':''})`;
-  if (chartType === 'bar') {
-    const bw = Math.min(72, Math.max(18, (plotW / lastBuckets.length) * 0.55));
-    const step = plotW / lastBuckets.length;
-    const bars = lastBuckets.map((b, idx)=>{
-      const bh = Math.max(4, (b.count / maxV) * plotH);
-      const x = padL + idx * step + (step - bw) / 2;
-      const y = padT + plotH - bh;
-      const col = BAR_PALETTE[idx % BAR_PALETTE.length];
-      const lbl = b.time.slice(5,16).replace('T',' ');
-      return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${col}"><title>${b.time}: ${b.count} events</title></rect><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" fill="#e5e7eb" font-size="11" font-weight="700">${b.count}</text><text x="${x+bw/2}" y="${H-6}" text-anchor="middle" fill="#9ca3af" font-size="10">${lbl}</text>`;
-    }).join('');
-    area.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:150px"><line x1="${padL}" y1="${padT+plotH}" x2="${W-10}" y2="${padT+plotH}" stroke="#374151"/>${bars}</svg>`;
-    legend.innerHTML = `<span><span class="dot" style="background:#10b981"></span>Events per UTC hour bucket (hover bars for full timestamp)</span>`;
-    return;
-  }
-  const pts = lastBuckets.map((b, idx)=>{
-    const x = padL + (lastBuckets.length === 1 ? plotW/2 : (idx / (lastBuckets.length - 1)) * plotW);
-    const y = padT + plotH - (b.count / maxV) * plotH;
-    return {x, y, b};
+  const times = events.map(e=>e._ts);
+  const minTs = zoomWindow ? zoomWindow[0] : Math.min(...times);
+  const maxTs = zoomWindow ? zoomWindow[1] : Math.max(...times);
+  const {buckets, step} = buildBuckets(events, minTs, maxTs, 50);
+  lastBuckets = buckets;
+  document.getElementById('kInterval').textContent = formatInterval(step);
+  document.getElementById('histStats').textContent = `${new Date(minTs).toISOString().slice(11,19)} → ${new Date(maxTs).toISOString().slice(11,19)} UTC`;
+
+  const secPerBucket = Math.max(1, step / 1000);
+  const vals = buckets.map(b => useRate ? b.totalCount / secPerBucket : b.totalCount);
+  const maxVal = Math.max(1, ...vals);
+  const bw = Math.max(3, (plotW / buckets.length) - 2);
+  const stepX = plotW / buckets.length;
+
+  let out = `<line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#374151"/>`;
+  out += `<text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="#9ca3af" font-size="10">${useRate ? maxVal.toFixed(2)+'/s' : maxVal}</text>`;
+  out += `<text x="${padL-6}" y="${padT+plotH}" text-anchor="end" fill="#9ca3af" font-size="10">0</text>`;
+
+  buckets.forEach((b, i) => {
+    const x = padL + i * stepX + 1;
+    let yCursor = padT + plotH;
+    if (b.totalCount === 0) {
+      out += `<rect x="${x}" y="${padT+plotH-1}" width="${bw}" height="1" fill="#1f2937"/>`;
+    } else {
+      for (const sev of ['low','medium','high','critical']) {
+        const cnt = b.countsByLevel[sev];
+        if (!cnt) continue;
+        const val = useRate ? cnt / secPerBucket : cnt;
+        const segH = Math.max(2, (val / maxVal) * plotH);
+        yCursor -= segH;
+        out += `<rect x="${x}" y="${yCursor}" width="${bw}" height="${segH}" fill="${SEV_COLOR[sev]}" data-idx="${i}"/>`;
+      }
+    }
+    out += `<rect x="${x}" y="${padT}" width="${bw}" height="${plotH}" fill="transparent" data-idx="${i}" class="hit-bar"/>`;
+    if (i % 10 === 0 || i === buckets.length - 1) {
+      out += `<text x="${x+bw/2}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(b.bucketStart).toISOString().slice(11,19)}</text>`;
+    }
   });
-  const poly = pts.map(p=>`${p.x},${p.y}`).join(' ');
-  const areaPts = `${pts[0].x},${padT+plotH} ${poly} ${pts[pts.length-1].x},${padT+plotH}`;
-  const dots = pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#38bdf8"><title>${p.b.time}: ${p.b.count}</title></circle><text x="${p.x}" y="${p.y-8}" text-anchor="middle" fill="#e5e7eb" font-size="11" font-weight="700">${p.b.count}</text><text x="${p.x}" y="${H-6}" text-anchor="middle" fill="#9ca3af" font-size="10">${p.b.time.slice(5,16).replace('T',' ')}</text>`).join('');
-  area.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:150px"><polygon points="${areaPts}" fill="rgba(56,189,248,0.18)"/><polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>${dots}</svg>`;
-  legend.innerHTML = `<span><span class="dot" style="background:#38bdf8"></span>Event trend over time (UTC)</span>`;
+
+  annotations.forEach(ann => {
+    if (ann.ts >= minTs && ann.ts <= maxTs) {
+      const ax = padL + ((ann.ts - minTs) / Math.max(1, maxTs - minTs)) * plotW;
+      out += `<line x1="${ax}" y1="${padT}" x2="${ax}" y2="${padT+plotH}" stroke="#f43f5e" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+      out += `<rect x="${ax-26}" y="2" width="52" height="15" rx="4" fill="#881337"/><text x="${ax}" y="13" text-anchor="middle" fill="#fecdd3" font-size="9.5" font-weight="700">${ann.label}</text>`;
+    }
+  });
+
+  if (dragStartX !== null && dragCurrX !== null) {
+    const sx = Math.min(dragStartX, dragCurrX), sw = Math.abs(dragCurrX - dragStartX);
+    out += `<rect x="${sx}" y="${padT}" width="${sw}" height="${plotH}" fill="rgba(16,185,129,0.22)" stroke="#10b981"/>`;
+  }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
 }
+
+function renderLegend(){
+  document.getElementById('legend').innerHTML = SEVS.map(s => {
+    const off = hiddenSevs.has(s) ? 'leg-off' : '';
+    return `<span class="leg-item ${off}" onclick="toggleSev('${s}')"><span class="dot" style="background:${SEV_COLOR[s]}"></span>${s.toUpperCase()}</span>`;
+  }).join('') + `<span style="color:var(--muted);font-size:11px;margin-left:auto">Click legend to isolate/hide severity</span>`;
+}
+
+function renderAll(){
+  visibleEvents = getFilteredEvents();
+  document.getElementById('kTotal').textContent = visibleEvents.length;
+  document.getElementById('kCrit').textContent = visibleEvents.filter(e=>e.severity==='critical'||e.severity==='high').length;
+  document.getElementById('streamCount').textContent = `(${visibleEvents.length} shown)`;
+  renderLegend();
+  renderHistogram(visibleEvents);
+
+  const tb = document.getElementById('rows'); tb.innerHTML = '';
+  visibleEvents.slice(0, 150).forEach(ev => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="nowrap">${(ev.timestamp||'').slice(0,19)}</td><td><span class="sev ${ev.severity}">${ev.severity}</span></td><td class="nowrap">${ev.source}</td><td class="nowrap">${ev.source_ip||'-'}</td><td>${ev.message}</td>`;
+    tr.onclick = () => openDrawer(ev);
+    tb.appendChild(tr);
+  });
+
+  const ipCounts = {};
+  visibleEvents.forEach(e => { if (e.source_ip) ipCounts[e.source_ip] = (ipCounts[e.source_ip]||0) + 1; });
+  const top = Object.entries(ipCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById('topIps').innerHTML = top.map(([ip,c])=>`<div class="clickable" style="display:flex;justify-content:space-between;padding:4px" onclick="q.value='${ip}';renderAll()"><span>${ip}</span><b>${c}</b></div>`).join('') || 'No IPs in view';
+}
+
+function toggleSev(s){ if (hiddenSevs.has(s)) hiddenSevs.delete(s); else hiddenSevs.add(s); renderAll(); }
+function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y-Axis: Rate (ev/s)' : 'Y-Axis: Count'; renderHistogram(visibleEvents); }
+function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; renderAll(); }
+function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
+function toggleLive(){
+  const btn = document.getElementById('liveBtn');
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
+  else { liveTimer = setInterval(fetchServerData, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec active-btn'; fetchServerData(); }
+}
+
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
   document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
   document.getElementById('inspector').textContent = JSON.stringify(obj, null, 2);
-  document.getElementById('drawer').classList.add('open');
-  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('drawer').classList.add('open'); document.getElementById('backdrop').classList.add('open');
 }
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
-function filterSev(sev){ fSev.value = (fSev.value === sev) ? '' : sev; loadAll(); }
-function filterIp(ip){ fIp.value = (fIp.value === ip) ? '' : ip; loadAll(); }
-function toggleLive(){
-  const btn = document.getElementById('liveBtn');
-  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
-  else { liveTimer = setInterval(loadAll, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec live-on'; loadAll(); }
-}
+
 function exportData(fmt){
-  if (!lastEvents.length) return;
+  if (!visibleEvents.length) return;
   let text = '', mime = 'application/json', ext = 'json';
-  if (fmt === 'json') { text = JSON.stringify(lastEvents, null, 2); }
-  else {
-    mime = 'text/csv'; ext = 'csv';
-    const cols = ['timestamp','severity','platform','hostname','source','source_ip','username','message'];
-    text = [cols.join(','), ...lastEvents.map(e => cols.map(c => `"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n');
-  }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: mime})); a.download = `logsentinel-events.${ext}`; a.click();
+  if (fmt === 'json') text = JSON.stringify(visibleEvents, null, 2);
+  else { mime='text/csv'; ext='csv'; const cols=['timestamp','severity','platform','hostname','source','source_ip','username','message']; text=[cols.join(','),...visibleEvents.map(e=>cols.map(c=>`"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n'); }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=`logsentinel-events.${ext}`; a.click();
 }
-async function loadAll(){
+
+const svgEl = document.getElementById('histSvg'), tip = document.getElementById('tooltip');
+svgEl.addEventListener('mousedown', e => {
+  const r = svgEl.getBoundingClientRect();
+  dragStartX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width);
+  dragCurrX = dragStartX;
+});
+window.addEventListener('mousemove', e => {
+  const r = svgEl.getBoundingClientRect();
+  if (dragStartX !== null) {
+    dragCurrX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width);
+    renderHistogram(visibleEvents);
+    return;
+  }
+  const idx = e.target?.getAttribute?.('data-idx');
+  if (idx !== null && idx !== undefined && lastBuckets[idx]) {
+    const b = lastBuckets[idx];
+    tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
+    tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} – ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>CRIT: ${b.countsByLevel.critical} | HIGH: ${b.countsByLevel.high} | MED: ${b.countsByLevel.medium} | LOW: ${b.countsByLevel.low}`;
+  } else { tip.style.display = 'none'; }
+});
+window.addEventListener('mouseup', () => {
+  if (dragStartX !== null && dragCurrX !== null && Math.abs(dragCurrX - dragStartX) > 14 && lastBuckets.length) {
+    const W = svgEl.viewBox.baseVal.width || 960, padL = 42, padR = 14, plotW = W - padL - padR;
+    const minTs = lastBuckets[0].bucketStart, maxTs = lastBuckets[lastBuckets.length-1].bucketEnd;
+    const x1 = Math.max(0, Math.min(dragStartX, dragCurrX) - padL) / plotW;
+    const x2 = Math.min(1, Math.max(dragStartX, dragCurrX) - padL) / plotW;
+    if (x2 > x1) {
+      zoomWindow = [minTs + x1 * (maxTs - minTs), minTs + x2 * (maxTs - minTs)];
+      document.getElementById('resetZoomBtn').style.display = 'inline-block';
+      document.getElementById('zoomLabel').textContent = 'Zoomed view active';
+    }
+  }
+  dragStartX = null; dragCurrX = null; renderAll();
+});
+window.addEventListener('resize', () => renderHistogram(visibleEvents));
+
+function loadDemoStream(){
+  const now = Date.now(), msgs = [
+    ['low','auth','10.0.0.12','Accepted publickey for deploy port 51200'],
+    ['medium','auth','203.0.113.42','Failed password for invalid user admin from 203.0.113.42'],
+    ['high','nginx','198.51.100.77','GET /.env -> 404'],
+    ['critical','json','10.0.0.5','Redis connection pool exhausted'],
+  ];
+  rawEvents = Array.from({length:160}, (_, i) => {
+    const gap = (i > 65 && i < 82) ? 600000 : 0;
+    const ts = now - (160 - i) * 20000 - gap;
+    const pick = msgs[(i % 13 === 0) ? 3 : (i % 5 === 0 ? 2 : (i % 3 === 0 ? 1 : 0))];
+    return { id:`demo-${i}`, timestamp:new Date(ts).toISOString(), _ts:ts, severity:pick[0], platform:'linux', hostname:'prod-srv', source:pick[1], source_ip:pick[2], message:pick[3] };
+  });
+  annotations = [{ts: now - 40*20000, label:'Deploy'}, {ts: now - 13*20000, label:'Alert'}];
+  zoomWindow = null; timeRange.value = 'all';
+  renderAll();
+}
+
+async function fetchServerData(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
-  const s = await (await fetch('/api/v1/analytics/summary')).json();
-  lastSummary = s;
-  document.getElementById('kTotal').textContent = s.total_events;
-  document.getElementById('kCrit').textContent = (s.by_severity.critical||0) + (s.by_severity.high||0);
-  document.getElementById('kPlat').textContent = Object.entries(s.by_platform).map(([k,v])=>`${k}: ${v}`).join(', ') || '-';
-  const maxSev = Math.max(1, ...Object.values(s.by_severity));
-  document.getElementById('sevChart').innerHTML = ['critical','high','medium','low'].map(k=>{
-    const v = s.by_severity[k]||0, col = SEV_COLORS[k];
-    const active = fSev.value === k ? `outline:1px solid ${col};` : '';
-    return `<div class="clickable" style="${active}" onclick="filterSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxSev*100)}%;background:${col}"></div></div></div>`;
-  }).join('');
-  document.getElementById('topIps').innerHTML = s.top_ips.map(x=>`<div class="clickable" style="display:flex;justify-content:space-between" onclick="filterIp('${x.ip}')"><span>${x.ip}</span><b>${x.count}</b></div>`).join('') || 'No IPs indexed';
-  const ag = await (await fetch('/api/v1/agents')).json();
-  document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
-  const tl = await (await fetch('/api/v1/analytics/timeline')).json();
-  lastBuckets = tl.buckets || [];
-  renderChart();
+  const evData = await (await fetch('/api/v1/events?limit=500')).json();
+  rawEvents = (evData.events || []).map(e => ({...e, _ts: Date.parse(e.timestamp) || Date.now()}));
+  annotations = rawEvents.filter(e=>e.severity==='critical').slice(0,3).map(e=>({ts:e._ts, label:'CRITICAL'}));
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
   const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
-  if (!inc.incidents.length) { incBox.textContent = 'No correlated incidents.'; }
+  if (!inc.incidents.length) incBox.textContent = 'No correlated incidents.';
   inc.incidents.forEach(i=>{
     const div = document.createElement('div'); div.className = 'clickable'; div.style.borderBottom = '1px solid var(--border)';
     div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
     div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
     incBox.appendChild(div);
   });
-  const params = new URLSearchParams({q:q.value,platform:fPlat.value,severity:fSev.value,source_ip:fIp.value,limit:100});
-  const data = await (await fetch('/api/v1/events?' + params)).json();
-  lastEvents = data.events || [];
-  const tb = document.getElementById('rows'); tb.innerHTML = '';
-  lastEvents.forEach(ev=>{
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="nowrap">${(ev.timestamp||'').slice(0,19)}</td><td><span class="sev ${ev.severity}">${ev.severity}</span></td><td class="nowrap">${ev.source}</td><td class="nowrap">${ev.source_ip||'-'}</td><td>${ev.message}</td>`;
-    tr.onclick = () => openDrawer(ev);
-    tb.appendChild(tr);
-  });
+  renderAll();
 }
-function resetFilters(){ q.value=''; fPlat.value=''; fSev.value=''; fIp.value=''; loadAll(); }
+
 document.getElementById('uploadForm').onsubmit = async (e)=>{
   e.preventDefault();
   const fd = new FormData(); fd.append('file', upFile.files[0]); fd.append('platform', upPlatform.value);
   await fetch('/api/v1/logs/upload', {method:'POST', body:fd});
-  loadAll();
+  fetchServerData();
 };
-loadAll();
+fetchServerData();
 </script>
 </body>
 </html>
