@@ -2,297 +2,396 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LogSentinel SIEM &mdash; Discover & Lens</title>
+<title>LogSentinel SIEM — Obsidian Slate</title>
 <style>
-  :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981;--critical:#ef4444;--high:#f97316;--medium:#eab308;--low:#3b82f6}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-  header{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;border-bottom:1px solid var(--border);background:#0f172a;flex-wrap:wrap;gap:10px}
-  .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}.pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7}
-  .wrap{max-width:1460px;margin:0 auto;padding:16px 24px}
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
-  .k-label{color:var(--muted);font-size:12px;margin-bottom:4px}.k-val{font-size:22px;font-weight:700}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
-  input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:7px 11px;font-size:13px}
-  input[type=text]{flex:1;min-width:180px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
-  button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
-  button.tab-on{background:#10b981;color:#042f2e;border:none}
-  button.active-btn{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
-  .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px}
-  .chart-tabs{display:flex;gap:6px;align-items:center}.chart-tabs button{padding:5px 10px;font-size:12px}
-  .hist-wrap{position:relative;user-select:none}
-  .tooltip{position:fixed;pointer-events:none;background:#030712;border:1px solid #374151;border-radius:8px;padding:8px 10px;font-size:12px;z-index:60;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-  .legend{display:flex;gap:14px;font-size:12px;margin-top:8px;flex-wrap:wrap;align-items:center}
-  .leg-item{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:3px 8px;border-radius:6px;border:1px solid transparent}
-  .leg-item:hover{background:#1f2937}.leg-off{opacity:.38;text-decoration:line-through}
-  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
-  .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px;margin-top:14px}
-  table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
-  th{color:var(--muted);font-weight:600;font-size:12px} tr:hover,.clickable:hover{background:#1f2937;cursor:pointer}
-  .clickable{border-radius:6px;padding:6px;transition:background .15s}
-  .nowrap{white-space:nowrap} .sev{padding:2px 7px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
-  .critical{background:#450a0a;color:#fca5a5}.high{background:#431407;color:#fdba74}.medium{background:#422006;color:#fde047}.low{background:#172554;color:#93c5fd}
+  :root{--bg:#0B0F19;--surf:#111827;--bdr:#1F2937;--txt:#F1F5F9;--mut:#94A3B8;--acc:#38BDF8;--dbg:#64748B;--info:#10B981;--warn:#F59E0B;--err:#EF4444;--fat:#F43F5E}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);font-size:13.5px}
+  .mono{font-family:'JetBrains Mono','Consolas',monospace}
+  header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;border-bottom:1px solid var(--bdr);background:var(--surf);flex-wrap:wrap;gap:10px}
+  .brand{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px}
+  .pill{font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.15);color:#34D399;border:1px solid rgba(16,185,129,.3)}
+  .shell{display:flex;min-height:calc(100vh - 54px)}
+  aside.facets{width:248px;flex-shrink:0;background:var(--surf);border-right:1px solid var(--bdr);padding:14px;overflow-y:auto;transition:margin-left .2s ease}
+  aside.facets.collapsed{margin-left:-248px}
+  .main{flex:1;min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--surf);border:1px solid var(--bdr);border-radius:8px;padding:12px 14px;min-width:0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .k-lbl{color:var(--mut);font-size:11.5px;margin-bottom:3px}.k-val{font-size:20px;font-weight:700}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,select,button{background:#0B0F19;color:var(--txt);border:1px solid var(--bdr);border-radius:6px;padding:7px 10px;font-size:12.5px;font-family:inherit}
+  input:focus,select:focus{outline:1px solid var(--acc);border-color:var(--acc)}
+  button{background:var(--acc);color:#082F49;font-weight:700;border:none;cursor:pointer}
+  button.sec{background:#1E293B;color:var(--txt);border:1px solid #334155}
+  button.tab-on{background:var(--acc);color:#082F49}
+  button.live-on{background:rgba(16,185,129,.18);color:#34D399;border:1px solid #10B981;display:inline-flex;align-items:center;gap:6px}
+  .pulse{width:8px;height:8px;border-radius:50%;background:#10B981;animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .facet-grp{margin-bottom:14px;border-bottom:1px solid var(--bdr);padding-bottom:10px}
+  .facet-title{font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--mut);margin-bottom:6px;letter-spacing:.04em}
+  .facet-row{display:flex;justify-content:space-between;align-items:center;padding:3px 4px;border-radius:4px;font-size:12.5px;cursor:pointer}
+  .facet-row:hover{background:#1E293B}
+  .facet-row label{display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .f-cnt{color:var(--mut);font-size:11px;font-family:'JetBrains Mono',monospace}
+  .grid-body{display:grid;grid-template-columns:2.4fr 1fr;gap:14px;min-width:0}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--bdr);vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:11.5px}
+  tbody tr{border-left:3px solid transparent;transition:background .1s}
+  tbody tr:hover{background:#1E293B;cursor:pointer}
+  tbody tr.sev-FATAL,tbody tr.sev-CRITICAL{border-left-color:var(--fat)}
+  tbody tr.sev-ERROR,tbody tr.sev-HIGH{border-left-color:var(--err)}
+  tbody tr.sev-WARN,tbody tr.sev-MEDIUM{border-left-color:var(--warn)}
+  .pill-sev{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:700;display:inline-block}
+  .bg-FATAL,.bg-CRITICAL{background:rgba(244,63,94,.15);color:#FB7185}
+  .bg-ERROR,.bg-HIGH{background:rgba(239,68,68,.15);color:#F87171}
+  .bg-WARN,.bg-MEDIUM{background:rgba(245,158,11,.15);color:#FBBF24}
+  .bg-INFO,.bg-LOW{background:rgba(16,185,129,.15);color:#34D399}
+  .bg-DEBUG{background:rgba(100,116,139,.15);color:#94A3B8}
+  mark.hl{background:rgba(245,158,11,.25);color:#FDE68A;padding:0 2px;border-radius:2px}
+  .nowrap{white-space:nowrap}
+  .legend{display:flex;gap:12px;font-size:11.5px;margin-top:6px;flex-wrap:wrap;align-items:center}
+  .leg-item{display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:2px 7px;border-radius:5px}
+  .leg-item:hover{background:#1E293B}.leg-off{opacity:.35;text-decoration:line-through}
+  .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .tooltip{position:fixed;pointer-events:none;background:#030712;border:1px solid #334155;border-radius:7px;padding:8px 10px;font-size:11.5px;z-index:70;display:none}
   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
   .backdrop.open{opacity:1;pointer-events:auto}
-  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,92vw);background:#0f172a;border-left:1px solid var(--border);padding:20px;transform:translateX(100%);transition:transform .22s ease;z-index:50;display:flex;flex-direction:column;gap:12px}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(560px,92vw);background:var(--surf);border-left:1px solid var(--bdr);padding:18px;transform:translateX(100%);transition:transform .22s ease;z-index:50;display:flex;flex-direction:column;gap:10px}
   .drawer.open{transform:translateX(0)}
-  pre{background:#030712;border:1px solid var(--border);border-radius:8px;padding:14px;overflow:auto;font-size:12.5px;flex:1;margin:0;line-height:1.5}
+  pre{background:#0B0F19;border:1px solid var(--bdr);border-radius:7px;padding:12px;overflow:auto;font-size:12px;flex:1;margin:0;line-height:1.5}
+  .jk{color:#38BDF8}.js{color:#34D399}.jn{color:#FBBF24}.jb{color:#FB7185}
+  .clickable{cursor:pointer;border-radius:5px;padding:4px}.clickable:hover{background:#1E293B}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">LogSentinel SIEM <span id="osBadge" class="pill">OpenSearch: checking...</span></div>
+  <div class="brand">
+    <button class="sec" onclick="toggleSidebar()" title="Toggle Facets">&#9776;</button>
+    LogSentinel SIEM <span id="osBadge" class="pill">OpenSearch: checking...</span>
+  </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <button class="sec" onclick="loadDemoStream()">Load Demo Stream</button>
-    <form id="uploadForm" style="display:flex;gap:8px;align-items:center">
+    <form id="uploadForm" style="display:flex;gap:6px;align-items:center">
       <select id="upPlatform"><option value="linux">Linux</option><option value="windows">Windows</option></select>
       <input type="file" id="upFile" required style="padding:4px">
       <button type="submit">Upload &amp; Analyze</button>
     </form>
   </div>
 </header>
-<div class="wrap">
-  <div class="kpis">
-    <div class="card clickable" onclick="resetAll()"><div class="k-label">Visible Events</div><div class="k-val" id="kTotal">0</div></div>
-    <div class="card clickable" onclick="isolateSev('critical')"><div class="k-label">Critical / High</div><div class="k-val" id="kCrit">0</div></div>
-    <div class="card"><div class="k-label">Correlated Incidents</div><div class="k-val" id="kInc">0</div></div>
-    <div class="card"><div class="k-label">Interval / Platforms</div><div class="k-val" id="kInterval" style="font-size:15px">-</div></div>
-  </div>
-  <div class="toolbar">
-    <input type="text" id="q" placeholder="Filter logs by keyword, service, host, or IP..." oninput="renderAll()">
-    <select id="timeRange" onchange="onRangeChange()">
-      <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
-    </select>
-    <select id="fPlat" onchange="renderAll()"><option value="">All Platforms</option><option value="linux">Linux</option><option value="windows">Windows</option></select><select id="fSev" onchange="onSevSelect()"><option value="">All Severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><input type="text" id="fIp" placeholder="Source IP" style="max-width:140px" oninput="renderAll()">
-    <button class="sec" onclick="resetAll()">Reset</button>
-    <button class="sec" id="rateBtn" onclick="toggleRate()">Y-Axis: Count</button>
-    <button class="sec" id="resetZoomBtn" style="display:none" onclick="resetZoom()">Reset Zoom</button>
-    <button class="sec" id="liveBtn" onclick="toggleLive()">Live: OFF</button>
-    <button class="sec" onclick="exportData('json')">Export JSON</button>
-    <button class="sec" onclick="exportData('csv')">Export CSV</button>
-  </div>
 
-  <div class="card">
-    <div class="hist-head">
-      <div><strong>Event Timeline &amp; Security Analytics</strong> <span id="zoomLabel" style="color:var(--muted);font-size:12px;margin-left:8px">Drag across bars to zoom</span></div>
-      <div class="chart-tabs">
-        <button id="tabBar" class="tab-on" onclick="setChartType('bar')">Stacked Bar</button>
-        <button id="tabLine" class="sec" onclick="setChartType('line')">Line / Area</button>
-        <button id="tabDonut" class="sec" onclick="setChartType('donut')">Severity Donut</button>
+<div class="shell">
+  <aside id="facetSidebar" class="facets">
+    <input id="facetSearch" placeholder="Filter facets..." oninput="renderFacets()" style="width:100%;margin-bottom:12px">
+    <div id="facetGroups"></div>
+  </aside>
+
+  <main class="main">
+    <div class="kpis">
+      <div class="card clickable" onclick="resetAll()"><div class="k-lbl">Total Events</div><div class="k-val mono" id="kTotal">0</div></div>
+      <div class="card"><div class="k-lbl">Error Rate (%)</div><div class="k-val mono" id="kErrRate" style="color:var(--err)">0.0%</div></div>
+      <div class="card"><div class="k-lbl">Events / sec</div><div class="k-val mono" id="kEps" style="color:var(--acc)">0.00</div></div>
+      <div class="card"><div class="k-lbl">Correlated Incidents</div><div class="k-val mono" id="kInc">0</div></div>
+    </div>
+
+    <div class="card toolbar">
+      <input type="text" id="q" class="mono" placeholder="Search logs (e.g. level:ERROR AND service:auth-service, or keyword)..." onkeydown="if(event.key==='Enter')renderAll()">
+      <select id="timeRange" onchange="onRangeChange()">
+        <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="6h">Last 6h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
+      </select>
+      <button onclick="renderAll()">Run Query</button>
+      <button class="sec" onclick="resetAll()">Reset</button>
+      <button class="sec" id="rateBtn" onclick="toggleRate()">Y: Count</button>
+      <button class="sec" id="resetZoomBtn" style="display:none" onclick="resetZoom()">Reset Zoom</button>
+      <button class="sec" id="liveBtn" onclick="toggleLive()">Live Tail: OFF</button>
+      <button class="sec" onclick="exportData('json')">JSON</button>
+      <button class="sec" onclick="exportData('csv')">CSV</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px">
+        <div><strong>Event Timeline</strong> <span id="zoomLabel" class="mono" style="color:var(--mut);font-size:11.5px;margin-left:8px">Drag across bars to zoom</span></div>
+        <div style="display:flex;gap:6px">
+          <button id="tabBar" class="tab-on" onclick="setChartType('bar')" style="padding:4px 9px;font-size:11.5px">Stacked Bar</button>
+          <button id="tabLine" class="sec" onclick="setChartType('line')" style="padding:4px 9px;font-size:11.5px">Line / Area</button>
+          <button id="tabDonut" class="sec" onclick="setChartType('donut')" style="padding:4px 9px;font-size:11.5px">Donut</button>
+        </div>
+      </div>
+      <div style="user-select:none"><svg id="histSvg" style="width:100%;height:175px;display:block"></svg></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="grid-body">
+      <div class="card" style="overflow:auto;max-height:540px">
+        <div style="font-weight:700;margin-bottom:8px">Log Stream <span id="streamCount" class="mono" style="color:var(--mut);font-size:11.5px;font-weight:400"></span></div>
+        <table><thead><tr><th>Timestamp</th><th>Level</th><th>Service</th><th>Host / IP</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+        <div class="card"><div style="font-weight:700;margin-bottom:6px">Correlated Incidents</div><div id="incBox" style="color:var(--mut);font-size:12px">No correlated incidents.</div></div>
+        <div class="card"><div style="font-weight:700;margin-bottom:6px">Top Source IPs</div><div id="topIps" style="color:var(--mut);font-size:12px">No data</div></div>
+        <div class="card"><div style="font-weight:700;margin-bottom:6px">Registered Agents</div><div id="agentsBox" style="color:var(--mut);font-size:12px">No agents registered</div></div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:6px">Custom Detection Rules</div>
+          <form id="ruleForm" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+            <input id="rTitle" placeholder="Rule title (e.g. Mimikatz)" required>
+            <div style="display:flex;gap:6px">
+              <select id="rSev"><option value="critical">CRITICAL</option><option value="high" selected>ERROR/HIGH</option><option value="medium">WARN</option><option value="low">INFO</option></select>
+              <input id="rPat" placeholder="Regex pattern" required style="flex:1">
+            </div>
+            <button type="submit">Add Rule</button>
+          </form>
+          <div id="rulesBox" style="color:var(--mut);font-size:12px">No custom rules</div>
+        </div>
       </div>
     </div>
-    <div class="hist-wrap" id="histWrap">
-      <svg id="histSvg" style="width:100%;height:190px;display:block"></svg>
-    </div>
-    <div class="legend" id="legend"></div>
-  </div>
-
-  <div class="grid">
-    <div class="card" style="overflow-x:auto">
-      <div style="font-weight:700;margin-bottom:10px">Event Stream <span id="streamCount" style="color:var(--muted);font-weight:400;font-size:12px"></span></div>
-      <table><thead><tr><th>Timestamp (UTC)</th><th>Severity</th><th>Source</th><th>IP</th><th>Message</th></tr></thead><tbody id="rows"></tbody></table>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Correlated Incidents</div><div id="incBox" style="color:var(--muted)">No correlated incidents.</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Severity Breakdown (click to filter)</div><div id="sevChart" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Top Source IPs (click to filter)</div><div id="topIps" style="color:var(--muted)">No data</div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">Registered Agents</div><div id="agentsBox" style="color:var(--muted)">No agents registered</div></div><div class="card"><div style="font-weight:700;margin-bottom:8px">Custom Detection Rules</div><form id="ruleForm" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px"><input id="rTitle" placeholder="Rule title (e.g. Mimikatz)" required><div style="display:flex;gap:6px"><select id="rSev"><option value="critical">Critical</option><option value="high" selected>High</option><option value="medium">Medium</option><option value="low">Low</option></select><input id="rPat" placeholder="Regex pattern" required style="flex:1"></div><button type="submit">Add Rule</button></form><div id="rulesBox" style="color:var(--muted);font-size:12px">No custom rules</div></div>
-    </div>
-  </div>
+  </main>
 </div>
 
-<div id="tooltip" class="tooltip"></div>
+<div id="tooltip" class="tooltip mono"></div>
 <div id="backdrop" class="backdrop" onclick="closeDrawer()"></div>
 <aside id="drawer" class="drawer">
   <div style="display:flex;justify-content:space-between;align-items:center">
-    <strong id="drawerTitle" style="font-size:16px">Event Inspector</strong>
+    <strong id="drawerTitle" style="font-size:15px">Log Detail Inspector</strong>
     <button class="sec" onclick="closeDrawer()">Close &times;</button>
   </div>
-  <div id="drawerMeta" style="color:var(--muted);font-size:12px"></div>
-  <pre id="inspector"></pre>
+  <div id="drawerMeta" class="mono" style="color:var(--mut);font-size:11.5px"></div>
+  <div id="drawerActions" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+  <pre id="inspector" class="mono"></pre>
 </aside>
 
 <script>
-const SEVS = ['critical','high','medium','low'];
-const SEV_COLOR = {critical:'#ef4444', high:'#f97316', medium:'#eab308', low:'#3b82f6'};
-let rawEvents = [], visibleEvents = [], annotations = [], hiddenSevs = new Set(), zoomWindow = null, useRate = false, chartType = 'bar', liveTimer = null;
-let dragStartX = null, dragCurrX = null, lastBuckets = [];
+const LVLS = ['FATAL','ERROR','WARN','INFO','DEBUG'];
+const LVL_COL = {FATAL:'#F43F5E', ERROR:'#EF4444', WARN:'#F59E0B', INFO:'#10B981', DEBUG:'#64748B'};
+let rawEvents = [], visibleEvents = [], annotations = [], hiddenLvls = new Set(), zoomWindow = null, useRate = false, chartType = 'bar', liveTimer = null;
+let selectedLevels = new Set(), selectedServices = new Set(), selectedCodes = new Set();
+let dragStartX = null, dragCurrX = null, lastBuckets = [], currentDrawerObj = null;
 
-function formatInterval(ms){
-  if (ms < 60000) return Math.max(1, Math.round(ms/1000)) + 's';
-  if (ms < 3600000) return Math.round(ms/60000) + 'm';
-  if (ms < 86400000) return Math.round(ms/3600000) + 'h';
-  return Math.round(ms/86400000) + 'd';
+function normLevel(ev){
+  const s = String(ev.level || ev.severity || 'INFO').toUpperCase();
+  if (s === 'CRITICAL' || s === 'FATAL') return 'FATAL';
+  if (s === 'HIGH' || s === 'ERROR') return 'ERROR';
+  if (s === 'MEDIUM' || s === 'WARN' || s === 'WARNING') return 'WARN';
+  if (s === 'DEBUG') return 'DEBUG';
+  return 'INFO';
 }
+function toggleSidebar(){ document.getElementById('facetSidebar').classList.toggle('collapsed'); }
+
+function parseQueryTerms(raw){
+  const tokens = raw.trim().split(/\s+/).filter(Boolean), filters = [], textTerms = [];
+  for (const t of tokens) {
+    if (t.toUpperCase() === 'AND') continue;
+    const idx = t.indexOf(':');
+    if (idx > 0) filters.push([t.slice(0, idx).toLowerCase(), t.slice(idx + 1).toLowerCase()]);
+    else textTerms.push(t.toLowerCase());
+  }
+  return {filters, textTerms};
+}
+
+function getFilteredEvents(ignoreFacets = false){
+  const {filters, textTerms} = parseQueryTerms(q.value);
+  const now = Date.now();
+  const rangeMs = {'15m':900e3,'1h':3600e3,'6h':21600e3,'24h':86400e3,'7d':7*86400e3}[timeRange.value] || null;
+  return rawEvents.filter(ev => {
+    const lvl = ev._lvl, svc = ev._svc, code = String(ev.status_code || '');
+    if (hiddenLvls.has(lvl)) return false;
+    if (!ignoreFacets) {
+      if (selectedLevels.size && !selectedLevels.has(lvl)) return false;
+      if (selectedServices.size && !selectedServices.has(svc)) return false;
+      if (selectedCodes.size && !selectedCodes.has(code)) return false;
+    }
+    if (rangeMs && (now - ev._ts) > rangeMs) return false;
+    if (zoomWindow && (ev._ts < zoomWindow[0] || ev._ts > zoomWindow[1])) return false;
+    for (const [k, v] of filters) {
+      if (k === 'level' && lvl.toLowerCase() !== v) return false;
+      if (k === 'service' && !svc.toLowerCase().includes(v)) return false;
+      if (k === 'ip' && !(ev.source_ip || '').includes(v)) return false;
+      if (k === 'status' && code !== v) return false;
+      if (k === 'platform' && (ev.platform || '').toLowerCase() !== v) return false;
+    }
+    if (textTerms.length) {
+      const hay = `${ev.message||''} ${svc} ${ev.hostname||''} ${ev.source_ip||''} ${lvl}`.toLowerCase();
+      if (!textTerms.every(term => hay.includes(term))) return false;
+    }
+    return true;
+  });
+}
+
+function renderFacets(){
+  const base = getFilteredEvents(true), fSearch = facetSearch.value.trim().toLowerCase();
+  const cntLvl = {}, cntSvc = {}, cntCode = {};
+  base.forEach(e => {
+    cntLvl[e._lvl] = (cntLvl[e._lvl]||0) + 1;
+    cntSvc[e._svc] = (cntSvc[e._svc]||0) + 1;
+    if (e.status_code) cntCode[String(e.status_code)] = (cntCode[String(e.status_code)]||0) + 1;
+  });
+  const mkGroup = (title, items, setObj, type) => {
+    const filtered = items.filter(([k]) => !fSearch || k.toLowerCase().includes(fSearch));
+    if (!filtered.length) return '';
+    return `<div class="facet-grp"><div class="facet-title">${title}</div>${filtered.map(([k, c]) => {
+      const chk = setObj.has(k) ? 'checked' : '';
+      return `<div class="facet-row" onclick="toggleFacet('${type}','${k}')"><label><input type="checkbox" ${chk} onclick="event.stopPropagation();toggleFacet('${type}','${k}')"><span>${k}</span></label><span class="f-cnt">${c}</span></div>`;
+    }).join('')}</div>`;
+  };
+  document.getElementById('facetGroups').innerHTML =
+    mkGroup('Log Level', LVLS.filter(l=>cntLvl[l]).map(l=>[l, cntLvl[l]]), selectedLevels, 'lvl') +
+    mkGroup('Service / Source', Object.entries(cntSvc).sort((a,b)=>b[1]-a[1]).slice(0,10), selectedServices, 'svc') +
+    mkGroup('Status Code', Object.entries(cntCode).sort((a,b)=>b[1]-a[1]), selectedCodes, 'code');
+}
+function toggleFacet(type, val){
+  const setObj = type === 'lvl' ? selectedLevels : (type === 'svc' ? selectedServices : selectedCodes);
+  if (setObj.has(val)) setObj.delete(val); else setObj.add(val);
+  renderAll();
+}
+
+function buildBuckets(events, minTs, maxTs, nBuckets = 50){
+  const span = Math.max(10000, maxTs - minTs), step = span / nBuckets;
+  const buckets = Array.from({length:nBuckets}, (_,i)=>({bucketStart:minTs+i*step,bucketEnd:minTs+(i+1)*step,totalCount:0,counts:{FATAL:0,ERROR:0,WARN:0,INFO:0,DEBUG:0}}));
+  for (const ev of events) {
+    if (ev._ts < minTs || ev._ts > maxTs) continue;
+    const idx = Math.min(nBuckets-1, Math.max(0, Math.floor((ev._ts - minTs) / step)));
+    buckets[idx].totalCount += 1; buckets[idx].counts[ev._lvl] += 1;
+  }
+  return {buckets, step};
+}
+
 function setChartType(t){
   chartType = t;
   ['bar','line','donut'].forEach(k=>{ document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).className = (k===t)?'tab-on':'sec'; });
   renderChart(visibleEvents);
 }
-function buildBuckets(events, minTs, maxTs, nBuckets = 50){
-  const span = Math.max(10000, maxTs - minTs), step = span / nBuckets;
-  const buckets = Array.from({length: nBuckets}, (_, i) => ({
-    bucketStart: minTs + i * step, bucketEnd: minTs + (i + 1) * step,
-    totalCount: 0, countsByLevel: {critical:0, high:0, medium:0, low:0}
-  }));
-  for (const ev of events) {
-    if (ev._ts < minTs || ev._ts > maxTs) continue;
-    let idx = Math.min(nBuckets - 1, Math.max(0, Math.floor((ev._ts - minTs) / step)));
-    const sev = SEVS.includes(ev.severity) ? ev.severity : 'low';
-    buckets[idx].totalCount += 1; buckets[idx].countsByLevel[sev] += 1;
-  }
-  return {buckets, step};
-}
-function getFilteredEvents(){
-  const query = q.value.trim().toLowerCase(), plat = fPlat.value, now = Date.now();
-  const rangeMs = { '15m': 900e3, '1h': 3600e3, '24h': 86400e3, '7d': 7*86400e3 }[timeRange.value] || null;
-  return rawEvents.filter(ev => {
-    if (hiddenSevs.has(ev.severity)) return false;
-    if (plat && ev.platform !== plat) return false; if (fSev.value && ev.severity !== fSev.value) return false; if (fIp.value.trim() && !(ev.source_ip||"").includes(fIp.value.trim())) return false;
-    if (rangeMs && (now - ev._ts) > rangeMs) return false;
-    if (zoomWindow && (ev._ts < zoomWindow[0] || ev._ts > zoomWindow[1])) return false;
-    if (query) {
-      const hay = `${ev.message||''} ${ev.source||''} ${ev.hostname||''} ${ev.source_ip||''}`.toLowerCase();
-      if (!hay.includes(query)) return false;
-    }
-    return true;
-  });
-}
+
 function renderChart(events){
-  const svg = document.getElementById('histSvg'), W = Math.max(600, svg.clientWidth || 960), H = 190;
+  const svg = document.getElementById('histSvg'), W = Math.max(580, svg.clientWidth || 920), H = 175;
   if (!events.length) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#9ca3af" font-size="13">No matching events in selected window</text>`;
+    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#94A3B8" font-size="13">No matching events in active window</text>`;
     return;
   }
   if (chartType === 'donut') {
-    const counts = {critical:0,high:0,medium:0,low:0};
-    events.forEach(e=>{ counts[SEVS.includes(e.severity)?e.severity:'low']++; });
-    const entries = SEVS.map(k=>({k, v:counts[k], c:SEV_COLOR[k]})).filter(x=>x.v>0), total = events.length;
-    let offset = 0, r = 56, circ = 2 * Math.PI * r, cx = W/2, cy = 95;
-    const rings = entries.map(e => {
-      const len = (e.v / total) * circ;
-      const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${e.c}" stroke-width="24" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"><title>${e.k.toUpperCase()}: ${e.v}</title></circle>`;
-      offset += len; return seg;
-    }).join('');
+    const cnt = {FATAL:0,ERROR:0,WARN:0,INFO:0,DEBUG:0};
+    events.forEach(e=>{ cnt[e._lvl]++; });
+    const entries = LVLS.map(k=>({k, v:cnt[k], c:LVL_COL[k]})).filter(x=>x.v>0), total = events.length;
+    let offset = 0, r = 52, circ = 2*Math.PI*r, cx = W/2, cy = 88;
+    const rings = entries.map(e => { const len = (e.v/total)*circ; const s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${e.c}" stroke-width="22" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})"><title>${e.k}: ${e.v}</title></circle>`; offset+=len; return s; }).join('');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = `${rings}<text x="${cx}" y="${cy-2}" text-anchor="middle" fill="#f3f4f6" font-size="20" font-weight="700">${total}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" fill="#9ca3af" font-size="11">events</text>`;
+    svg.innerHTML = `${rings}<text x="${cx}" y="${cy-2}" text-anchor="middle" fill="#F1F5F9" font-size="19" font-weight="700">${total}</text><text x="${cx}" y="${cy+15}" text-anchor="middle" fill="#94A3B8" font-size="11">events</text>`;
     return;
   }
-  const padL = 42, padR = 14, padT = 22, padB = 26, plotW = W - padL - padR, plotH = H - padT - padB;
-  const times = events.map(e=>e._ts);
-  const minTs = zoomWindow ? zoomWindow[0] : Math.min(...times), maxTs = zoomWindow ? zoomWindow[1] : Math.max(...times);
+  const padL = 40, padR = 12, padT = 20, padB = 24, plotW = W - padL - padR, plotH = H - padT - padB;
+  const times = events.map(e=>e._ts), minTs = zoomWindow?zoomWindow[0]:Math.min(...times), maxTs = zoomWindow?zoomWindow[1]:Math.max(...times);
   const {buckets, step} = buildBuckets(events, minTs, maxTs, 50);
   lastBuckets = buckets;
-  const platCounts = {};
-  events.forEach(e=>{ platCounts[e.platform||'unknown'] = (platCounts[e.platform||'unknown']||0)+1; });
-  document.getElementById('kInterval').textContent = `${formatInterval(step)} &bull; ` + Object.entries(platCounts).map(([k,v])=>`${k}:${v}`).join(' ');
-
-  const secPerBucket = Math.max(1, step / 1000);
-  const vals = buckets.map(b => useRate ? b.totalCount / secPerBucket : b.totalCount);
-  const maxVal = Math.max(1, ...vals);
-  let out = `<line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#374151"/>`;
-  out += `<text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="#9ca3af" font-size="10">${useRate ? maxVal.toFixed(2)+'/s' : maxVal}</text>`;
-  out += `<text x="${padL-6}" y="${padT+plotH}" text-anchor="end" fill="#9ca3af" font-size="10">0</text>`;
-
+  const secPerB = Math.max(1, step/1000), maxVal = Math.max(1, ...buckets.map(b=>useRate ? b.totalCount/secPerB : b.totalCount));
+  let out = `<line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#1F2937"/>`;
+  out += `<text x="${padL-6}" y="${padT+8}" text-anchor="end" fill="#94A3B8" font-size="10">${useRate?maxVal.toFixed(2)+'/s':maxVal}</text><text x="${padL-6}" y="${padT+plotH}" text-anchor="end" fill="#94A3B8" font-size="10">0</text>`;
   if (chartType === 'line') {
-    const pts = buckets.map((b, i) => ({
-      x: padL + (i / Math.max(1, buckets.length - 1)) * plotW,
-      y: padT + plotH - ((useRate ? b.totalCount / secPerBucket : b.totalCount) / maxVal) * plotH, b, i
-    }));
+    const pts = buckets.map((b,i)=>({x:padL+(i/Math.max(1,buckets.length-1))*plotW, y:padT+plotH-((useRate?b.totalCount/secPerB:b.totalCount)/maxVal)*plotH, b, i}));
     const poly = pts.map(p=>`${p.x},${p.y}`).join(' ');
-    out += `<polygon points="${pts[0].x},${padT+plotH} ${poly} ${pts[pts.length-1].x},${padT+plotH}" fill="rgba(56,189,248,0.18)"/>`;
-    out += `<polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
-    pts.forEach(p => {
-      if (p.b.totalCount > 0) out += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#38bdf8" data-idx="${p.i}"/>`;
-      if (p.i % 10 === 0 || p.i === buckets.length - 1) out += `<text x="${p.x}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(p.b.bucketStart).toISOString().slice(11,19)}</text>`;
-    });
+    out += `<polygon points="${pts[0].x},${padT+plotH} ${poly} ${pts[pts.length-1].x},${padT+plotH}" fill="rgba(56,189,248,0.16)"/><polyline points="${poly}" fill="none" stroke="#38BDF8" stroke-width="2"/>`;
+    pts.forEach(p=>{ if(p.b.totalCount>0) out+=`<circle cx="${p.x}" cy="${p.y}" r="3" fill="#38BDF8" data-idx="${p.i}"/>`; if(p.i%10===0||p.i===buckets.length-1) out+=`<text x="${p.x}" y="${H-6}" text-anchor="middle" fill="#94A3B8" font-size="10">${new Date(p.b.bucketStart).toISOString().slice(11,19)}</text>`; });
   } else {
-    const bw = Math.max(3, (plotW / buckets.length) - 2), stepX = plotW / buckets.length;
-    buckets.forEach((b, i) => {
-      const x = padL + i * stepX + 1;
-      let yCursor = padT + plotH;
-      if (b.totalCount === 0) out += `<rect x="${x}" y="${padT+plotH-1}" width="${bw}" height="1" fill="#1f2937"/>`;
+    const bw = Math.max(3, (plotW/buckets.length)-2), stepX = plotW/buckets.length;
+    buckets.forEach((b,i)=>{
+      const x = padL + i*stepX + 1; let yCur = padT + plotH;
+      if (b.totalCount===0) out += `<rect x="${x}" y="${padT+plotH-1}" width="${bw}" height="1" fill="#1F2937"/>`;
       else {
-        for (const sev of ['low','medium','high','critical']) {
-          const cnt = b.countsByLevel[sev]; if (!cnt) continue;
-          const segH = Math.max(2, ((useRate ? cnt / secPerBucket : cnt) / maxVal) * plotH);
-          yCursor -= segH;
-          out += `<rect x="${x}" y="${yCursor}" width="${bw}" height="${segH}" fill="${SEV_COLOR[sev]}" data-idx="${i}"/>`;
+        for (const l of ['DEBUG','INFO','WARN','ERROR','FATAL']) {
+          const c = b.counts[l]; if (!c) continue;
+          const h = Math.max(2, ((useRate?c/secPerB:c)/maxVal)*plotH); yCur -= h;
+          out += `<rect x="${x}" y="${yCur}" width="${bw}" height="${h}" fill="${LVL_COL[l]}" data-idx="${i}"/>`;
         }
       }
       out += `<rect x="${x}" y="${padT}" width="${bw}" height="${plotH}" fill="transparent" data-idx="${i}"/>`;
-      if (i % 10 === 0 || i === buckets.length - 1) out += `<text x="${x+bw/2}" y="${H-7}" text-anchor="middle" fill="#9ca3af" font-size="10">${new Date(b.bucketStart).toISOString().slice(11,19)}</text>`;
+      if (i%10===0||i===buckets.length-1) out += `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" fill="#94A3B8" font-size="10">${new Date(b.bucketStart).toISOString().slice(11,19)}</text>`;
     });
   }
-  annotations.forEach(ann => {
-    if (ann.ts >= minTs && ann.ts <= maxTs) {
-      const ax = padL + ((ann.ts - minTs) / Math.max(1, maxTs - minTs)) * plotW;
-      out += `<line x1="${ax}" y1="${padT}" x2="${ax}" y2="${padT+plotH}" stroke="#f43f5e" stroke-dasharray="4 3" stroke-width="1.5"/>`;
-      out += `<rect x="${ax-26}" y="2" width="52" height="15" rx="4" fill="#881337"/><text x="${ax}" y="13" text-anchor="middle" fill="#fecdd3" font-size="9.5" font-weight="700">${ann.label}</text>`;
+  annotations.forEach(ann=>{
+    if (ann.ts>=minTs && ann.ts<=maxTs) {
+      const ax = padL + ((ann.ts-minTs)/Math.max(1,maxTs-minTs))*plotW;
+      out += `<line x1="${ax}" y1="${padT}" x2="${ax}" y2="${padT+plotH}" stroke="#F43F5E" stroke-dasharray="4 3" stroke-width="1.5"/>`;
+      out += `<rect x="${ax-24}" y="2" width="48" height="14" rx="4" fill="#881337"/><text x="${ax}" y="12" text-anchor="middle" fill="#FECDD3" font-size="9" font-weight="700">${ann.label}</text>`;
     }
   });
-  if (dragStartX !== null && dragCurrX !== null) {
-    out += `<rect x="${Math.min(dragStartX, dragCurrX)}" y="${padT}" width="${Math.abs(dragCurrX - dragStartX)}" height="${plotH}" fill="rgba(16,185,129,0.22)" stroke="#10b981"/>`;
-  }
+  if (dragStartX !== null && dragCurrX !== null) out += `<rect x="${Math.min(dragStartX,dragCurrX)}" y="${padT}" width="${Math.abs(dragCurrX-dragStartX)}" height="${plotH}" fill="rgba(56,189,248,0.2)" stroke="#38BDF8"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = out;
 }
-function renderAll(){
-  visibleEvents = getFilteredEvents();
-  document.getElementById('kTotal').textContent = visibleEvents.length;
-  document.getElementById('kCrit').textContent = visibleEvents.filter(e=>e.severity==='critical'||e.severity==='high').length;
-  document.getElementById('streamCount').textContent = `(${visibleEvents.length} shown)`;
-  document.getElementById('legend').innerHTML = SEVS.map(s => `<span class="leg-item ${hiddenSevs.has(s)?'leg-off':''}" onclick="toggleSev('${s}')"><span class="dot" style="background:${SEV_COLOR[s]}"></span>${s.toUpperCase()}</span>`).join('') + `<span style="color:var(--muted);font-size:11px;margin-left:auto">Click legend to toggle severity</span>`;
-  renderChart(visibleEvents);
 
-  const sevCounts = {critical:0,high:0,medium:0,low:0};
-  visibleEvents.forEach(e=>{ sevCounts[SEVS.includes(e.severity)?e.severity:'low']++; });
-  const maxS = Math.max(1, ...Object.values(sevCounts));
-  document.getElementById('sevChart').innerHTML = SEVS.map(k => {
-    const v = sevCounts[k], col = SEV_COLOR[k], active = (hiddenSevs.size===3 && !hiddenSevs.has(k)) ? `outline:1px solid ${col};` : '';
-    return `<div class="clickable" style="${active}" onclick="isolateSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxS*100)}%;background:${col}"></div></div></div>`;
-  }).join('');
+function highlightText(msg){
+  const esc = String(msg||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const {textTerms} = parseQueryTerms(q.value);
+  if (!textTerms.length) return esc;
+  let out = esc;
+  textTerms.forEach(t => { if (t.length >= 2) out = out.replace(new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`,'gi'), '<mark class="hl">$1</mark>'); });
+  return out;
+}
+
+function renderAll(){
+  renderFacets();
+  visibleEvents = getFilteredEvents();
+  const errs = visibleEvents.filter(e=>e._lvl==='ERROR'||e._lvl==='FATAL').length;
+  const times = visibleEvents.map(e=>e._ts);
+  const spanSec = times.length > 1 ? Math.max(1, (Math.max(...times)-Math.min(...times))/1000) : 1;
+  document.getElementById('kTotal').textContent = visibleEvents.length;
+  document.getElementById('kErrRate').textContent = visibleEvents.length ? ((errs/visibleEvents.length)*100).toFixed(1)+'%' : '0.0%';
+  document.getElementById('kEps').textContent = (visibleEvents.length / spanSec).toFixed(2);
+  document.getElementById('streamCount').textContent = `(${visibleEvents.length} events)`;
+  document.getElementById('legend').innerHTML = LVLS.map(l=>`<span class="leg-item ${hiddenLvls.has(l)?'leg-off':''}" onclick="toggleLvl('${l}')"><span class="dot" style="background:${LVL_COL[l]}"></span>${l}</span>`).join('');
+  renderChart(visibleEvents);
 
   const tb = document.getElementById('rows'); tb.innerHTML = '';
   visibleEvents.slice(0, 150).forEach(ev => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="nowrap">${(ev.timestamp||'').slice(0,19)}</td><td><span class="sev ${ev.severity}">${ev.severity}</span></td><td class="nowrap">${ev.source}</td><td class="nowrap">${ev.source_ip||'-'}</td><td>${ev.message}</td>`;
+    tr.className = `sev-${ev._lvl}`;
+    tr.innerHTML = `<td class="nowrap mono" style="color:var(--mut)">${(ev.timestamp||'').slice(0,19)}</td><td><span class="pill-sev bg-${ev._lvl}">${ev._lvl}</span></td><td class="nowrap">${ev._svc}</td><td class="nowrap mono">${ev.source_ip||ev.hostname||'-'}</td><td class="mono">${highlightText(ev.message)}</td>`;
     tr.onclick = () => openDrawer(ev);
     tb.appendChild(tr);
   });
+
   const ipCounts = {};
-  visibleEvents.forEach(e => { if (e.source_ip) ipCounts[e.source_ip] = (ipCounts[e.source_ip]||0) + 1; });
-  const top = Object.entries(ipCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  document.getElementById('topIps').innerHTML = top.map(([ip,c])=>`<div class="clickable" style="display:flex;justify-content:space-between;padding:4px" onclick="q.value='${ip}';renderAll()"><span>${ip}</span><b>${c}</b></div>`).join('') || 'No IPs in view';
+  visibleEvents.forEach(e=>{ if(e.source_ip) ipCounts[e.source_ip]=(ipCounts[e.source_ip]||0)+1; });
+  document.getElementById('topIps').innerHTML = Object.entries(ipCounts).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([ip,c])=>`<div class="clickable" style="display:flex;justify-content:space-between" onclick="q.value='ip:${ip}';renderAll()"><span class="mono">${ip}</span><b>${c}</b></div>`).join('') || 'No IPs in view';
 }
-function toggleSev(s){ if (hiddenSevs.has(s)) hiddenSevs.delete(s); else hiddenSevs.add(s); renderAll(); }
-function isolateSev(s){ if (hiddenSevs.size===3 && !hiddenSevs.has(s)) hiddenSevs.clear(); else { hiddenSevs=new Set(SEVS.filter(x=>x!==s)); } renderAll(); }
-function onSevSelect(){ hiddenSevs.clear(); renderAll(); } function resetAll(){ q.value=''; fPlat.value=''; fSev.value=''; fIp.value=''; timeRange.value='all'; hiddenSevs.clear(); resetZoom(); }
-function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y-Axis: Rate (ev/s)' : 'Y-Axis: Count'; renderChart(visibleEvents); }
-function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; renderAll(); }
-function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
-function toggleLive(){
-  const btn = document.getElementById('liveBtn');
-  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live: OFF'; btn.className = 'sec'; }
-  else { liveTimer = setInterval(fetchServerData, 5000); btn.textContent = 'Live: ON (5s)'; btn.className = 'sec active-btn'; async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
-document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
-fetchServerData(); }
+
+function syntaxJson(obj){
+  return JSON.stringify(obj, null, 2).replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+    let cls = 'jn';
+    if (/^"/.test(m)) cls = /:$/.test(m) ? 'jk' : 'js';
+    else if (/true|false|null/.test(m)) cls = 'jb';
+    return `<span class="${cls}">${m}</span>`;
+  });
 }
-function openDrawer(obj, title='Event Inspector', meta=''){
+function openDrawer(obj, title='Log Detail Inspector', meta=''){
+  currentDrawerObj = obj;
   document.getElementById('drawerTitle').textContent = title;
-  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} &bull; ${obj.hostname||''} &bull; ${obj.source||''} &bull; ${obj.timestamp||''}`;
-  document.getElementById('inspector').textContent = JSON.stringify(obj, null, 2);
+  document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj._svc||obj.source||''} • ${obj.timestamp||''}`;
+  const acts = document.getElementById('drawerActions');
+  acts.innerHTML = `<button class="sec" onclick="navigator.clipboard.writeText(JSON.stringify(currentDrawerObj,null,2))">Copy JSON</button>` +
+    (obj._svc ? `<button class="sec" onclick="q.value='service:${obj._svc}';closeDrawer();renderAll()">Filter Service: ${obj._svc}</button>` : '') +
+    (obj.source_ip ? `<button class="sec" onclick="q.value='ip:${obj.source_ip}';closeDrawer();renderAll()">Filter IP: ${obj.source_ip}</button>` : '');
+  document.getElementById('inspector').innerHTML = syntaxJson(obj);
   document.getElementById('drawer').classList.add('open'); document.getElementById('backdrop').classList.add('open');
 }
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+function toggleLvl(l){ if (hiddenLvls.has(l)) hiddenLvls.delete(l); else hiddenLvls.add(l); renderAll(); }
+function resetAll(){ q.value=''; timeRange.value='all'; hiddenLvls.clear(); selectedLevels.clear(); selectedServices.clear(); selectedCodes.clear(); resetZoom(); }
+function toggleRate(){ useRate = !useRate; document.getElementById('rateBtn').textContent = useRate ? 'Y: Rate (ev/s)' : 'Y: Count'; renderChart(visibleEvents); }
+function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; renderAll(); }
+function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
+function toggleLive(){
+  const btn = document.getElementById('liveBtn');
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live Tail: OFF'; btn.className = 'sec'; }
+  else { liveTimer = setInterval(fetchServerData, 5000); btn.innerHTML = '<span class="pulse"></span>Live Tail: ON'; btn.className = 'sec live-on'; fetchServerData(); }
+}
 function exportData(fmt){
   if (!visibleEvents.length) return;
   let text = '', mime = 'application/json', ext = 'json';
   if (fmt === 'json') text = JSON.stringify(visibleEvents, null, 2);
-  else { mime='text/csv'; ext='csv'; const cols=['timestamp','severity','platform','hostname','source','source_ip','username','message']; text=[cols.join(','),...visibleEvents.map(e=>cols.map(c=>`"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n'); }
+  else { mime='text/csv'; ext='csv'; const cols=['timestamp','_lvl','_svc','source_ip','status_code','message']; text=[cols.join(','),...visibleEvents.map(e=>cols.map(c=>`"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n'); }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=`logsentinel-events.${ext}`; a.click();
 }
+
 const svgEl = document.getElementById('histSvg'), tip = document.getElementById('tooltip');
 svgEl.addEventListener('mousedown', e => { if (chartType==='donut') return; const r = svgEl.getBoundingClientRect(); dragStartX = ((e.clientX - r.left) / r.width) * (svgEl.viewBox.baseVal.width || r.width); dragCurrX = dragStartX; });
 window.addEventListener('mousemove', e => {
@@ -302,63 +401,63 @@ window.addEventListener('mousemove', e => {
   if (idx !== null && idx !== undefined && lastBuckets[idx]) {
     const b = lastBuckets[idx];
     tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
-    tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} &ndash; ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>CRIT: ${b.countsByLevel.critical} | HIGH: ${b.countsByLevel.high} | MED: ${b.countsByLevel.medium} | LOW: ${b.countsByLevel.low}`;
+    tip.innerHTML = `<b>${new Date(b.bucketStart).toISOString().slice(11,19)} &ndash; ${new Date(b.bucketEnd).toISOString().slice(11,19)} UTC</b><br>Total: <b>${b.totalCount}</b><br>FATAL:${b.counts.FATAL} ERR:${b.counts.ERROR} WARN:${b.counts.WARN} INFO:${b.counts.INFO} DBG:${b.counts.DEBUG}`;
   } else tip.style.display = 'none';
 });
-window.addEventListener('mouseup', () => { if (dragStartX === null) return;
-  if (dragStartX !== null && dragCurrX !== null && Math.abs(dragCurrX - dragStartX) > 14 && lastBuckets.length) {
-    const W = svgEl.viewBox.baseVal.width || 960, padL = 42, padR = 14, plotW = W - padL - padR;
+window.addEventListener('mouseup', () => {
+  if (dragStartX === null) return;
+  const wasDrag = Math.abs((dragCurrX||0) - dragStartX) > 14;
+  if (wasDrag && lastBuckets.length) {
+    const W = svgEl.viewBox.baseVal.width || 920, padL = 40, padR = 12, plotW = W - padL - padR;
     const minTs = lastBuckets[0].bucketStart, maxTs = lastBuckets[lastBuckets.length-1].bucketEnd;
     const x1 = Math.max(0, Math.min(dragStartX, dragCurrX) - padL) / plotW, x2 = Math.min(1, Math.max(dragStartX, dragCurrX) - padL) / plotW;
-    if (x2 > x1) { zoomWindow = [minTs + x1 * (maxTs - minTs), minTs + x2 * (maxTs - minTs)]; document.getElementById('resetZoomBtn').style.display='inline-block'; document.getElementById('zoomLabel').textContent='Zoomed view active'; }
+    if (x2 > x1) { zoomWindow = [minTs + x1*(maxTs-minTs), minTs + x2*(maxTs-minTs)]; document.getElementById('resetZoomBtn').style.display='inline-block'; document.getElementById('zoomLabel').textContent='Zoomed view active'; }
   }
-  const wasDrag = Math.abs((dragCurrX||0) - (dragStartX||0)) > 14; dragStartX = null; dragCurrX = null; if (wasDrag) renderAll();
+  dragStartX = null; dragCurrX = null; if (wasDrag) renderAll();
 });
 window.addEventListener('resize', () => renderChart(visibleEvents));
+
 function loadDemoStream(){
-  const now = Date.now(), msgs = [
-    ['low','auth','10.0.0.12','Accepted publickey for deploy port 51200'],
-    ['medium','auth','203.0.113.42','Failed password for invalid user admin from 203.0.113.42'],
-    ['high','nginx','198.51.100.77','GET /.env -> 404'],
-    ['critical','json','10.0.0.5','Redis connection pool exhausted'],
+  const now = Date.now(), svcs = ['auth-service','payment-gateway','api-edge','worker-node'], ips = ['203.0.113.42','198.51.100.77','10.0.0.14','172.16.0.8'];
+  const samples = [
+    ['INFO',200,'GET /api/v1/health 200 OK'], ['DEBUG',200,'Cache lookup hit for session token'],
+    ['WARN',429,'Rate limit threshold approaching for client IP'], ['WARN',401,'Failed password for invalid user admin'],
+    ['ERROR',500,'Upstream payment gateway timeout after 3000ms'], ['FATAL',503,'Redis connection pool exhausted — circuit open']
   ];
-  rawEvents = Array.from({length:160}, (_, i) => {
-    const gap = (i > 65 && i < 82) ? 600000 : 0, ts = now - (160 - i) * 20000 - gap;
-    const pick = msgs[(i % 13 === 0) ? 3 : (i % 5 === 0 ? 2 : (i % 3 === 0 ? 1 : 0))];
-    return { id:`demo-${i}`, timestamp:new Date(ts).toISOString(), _ts:ts, severity:pick[0], platform:'linux', hostname:'prod-srv', source:pick[1], source_ip:pick[2], message:pick[3] };
+  rawEvents = Array.from({length:170}, (_,i)=>{
+    const gap = (i>60 && i<76) ? 450000 : 0, ts = now - (170-i)*18000 - gap;
+    const pick = samples[(i%19===0)?5:(i%7===0?4:(i%4===0?2:(i%6===0?3:(i%5===0?1:0))))];
+    return { id:`demo-${i}`, timestamp:new Date(ts).toISOString(), _ts:ts, _lvl:pick[0], _svc:svcs[i%svcs.length], status_code:pick[1], platform:i%2?'linux':'windows', hostname:'prod-node-01', source:svcs[i%svcs.length], source_ip:ips[i%ips.length], message:pick[2] };
   });
-  annotations = [{ts: now - 40*20000, label:'Deploy'}, {ts: now - 13*20000, label:'Alert'}];
+  annotations = [{ts:now-50*18000,label:'Deploy'},{ts:now-19*18000,label:'Spike'}];
   zoomWindow = null; timeRange.value = 'all'; renderAll();
 }
+
 async function fetchServerData(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
   const evData = await (await fetch('/api/v1/events?limit=500')).json();
-  rawEvents = (evData.events || []).map(e => ({...e, _ts: Date.parse(e.timestamp) || Date.now()}));
-  annotations = rawEvents.filter(e=>e.severity==='critical').slice(0,3).map(e=>({ts:e._ts, label:'CRITICAL'}));
-  const rl = await (await fetch('/api/v1/rules')).json(); document.getElementById('rulesBox').innerHTML = rl.rules.length ? rl.rules.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)"><span><span class="sev ${r.severity}">${r.severity}</span> <b>${r.title}</b></span><button class="sec" style="padding:2px 6px;font-size:11px" onclick="delRule('${r.rule_id}')">x</button></div>`).join('') : 'No custom rules'; const ag = await (await fetch('/api/v1/agents')).json();
-  document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
+  rawEvents = (evData.events || []).map(e => ({...e, _ts: Date.parse(e.timestamp)||Date.now(), _lvl: normLevel(e), _svc: e.service || e.source || 'system'}));
+  annotations = rawEvents.filter(e=>e._lvl==='FATAL').slice(0,3).map(e=>({ts:e._ts, label:'FATAL'}));
+  const rl = await (await fetch('/api/v1/rules')).json();
+  document.getElementById('rulesBox').innerHTML = rl.rules.length ? rl.rules.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bdr)"><span><b>${r.title}</b></span><button class="sec" style="padding:2px 6px;font-size:11px" onclick="delRule('${r.rule_id}')">x</button></div>`).join('') : 'No custom rules';
+  const ag = await (await fetch('/api/v1/agents')).json();
+  document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:3px 0"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
   const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
   if (!inc.incidents.length) incBox.textContent = 'No correlated incidents.';
   inc.incidents.forEach(i=>{
-    const div = document.createElement('div'); div.className = 'clickable'; div.style.borderBottom = '1px solid var(--border)';
-    div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
-    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} &bull; ${i.severity.toUpperCase()}`);
+    const div = document.createElement('div'); div.className='clickable'; div.style.borderBottom='1px solid var(--bdr)';
+    div.innerHTML = `<b>${i.title}</b><div style="font-size:11px;color:var(--mut)">${i.stages.join(' &rarr; ')} (${i.event_count})</div>`;
+    div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
     incBox.appendChild(div);
   });
   renderAll();
 }
-document.getElementById('uploadForm').onsubmit = async (e)=>{
-  e.preventDefault();
-  const fd = new FormData(); fd.append('file', upFile.files[0]); fd.append('platform', upPlatform.value);
-  await fetch('/api/v1/logs/upload', {method:'POST', body:fd}); async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
-document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
-fetchServerData();
-};
 async function delRule(id){ await fetch('/api/v1/rules/'+id,{method:'DELETE'}); fetchServerData(); }
 document.getElementById('ruleForm').onsubmit = async (e)=>{ e.preventDefault(); await fetch('/api/v1/rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rTitle.value,severity:rSev.value,pattern:rPat.value})}); rTitle.value=''; rPat.value=''; fetchServerData(); };
+document.getElementById('uploadForm').onsubmit = async (e)=>{ e.preventDefault(); const fd=new FormData(); fd.append('file',upFile.files[0]); fd.append('platform',upPlatform.value); await fetch('/api/v1/logs/upload',{method:'POST',body:fd}); fetchServerData(); };
 fetchServerData();
 </script>
 </body>
