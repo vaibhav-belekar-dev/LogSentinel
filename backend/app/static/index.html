@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LogSentinel SIEM Console</title>
 <style>
-  :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981}
+  :root{--bg:#0b1120;--card:#111827;--border:#1f2937;--text:#f3f4f6;--muted:#9ca3af;--accent:#10b981;--crit:#ef4444;--high:#f97316;--med:#eab308;--low:#3b82f6}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
   header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border);background:#0f172a;flex-wrap:wrap;gap:10px}
   .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:10px}.pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7}
@@ -16,6 +16,7 @@
   input,select,button{background:#1f2937;color:var(--text);border:1px solid #374151;border-radius:7px;padding:8px 12px;font-size:13px}
   input[type=text]{flex:1;min-width:180px} button{background:var(--accent);color:#042f2e;font-weight:700;border:none;cursor:pointer}
   button.sec{background:#1f2937;color:var(--text);border:1px solid #374151}
+  button.tab-on{background:#10b981;color:#042f2e;border:none}
   button.live-on{background:#065f46;color:#6ee7b7;border:1px solid #10b981}
   .grid{display:grid;grid-template-columns:2.4fr 1fr;gap:16px}
   table{width:100%;border-collapse:collapse;font-size:13px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
@@ -23,6 +24,10 @@
   .clickable{border-radius:6px;padding:6px;transition:background .15s}
   .nowrap{white-space:nowrap} .sev{padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700;text-transform:uppercase}
   .critical{background:#450a0a;color:#fca5a5}.high{background:#431407;color:#fdba74}.medium{background:#422006;color:#fde047}.low{background:#172554;color:#93c5fd}
+  .chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+  .chart-tabs{display:flex;gap:6px}.chart-tabs button{padding:5px 10px;font-size:12px}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
   .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}
   .backdrop.open{opacity:1;pointer-events:auto}
   .drawer{position:fixed;top:0;right:0;height:100vh;width:min(540px,92vw);background:#0f172a;border-left:1px solid var(--border);padding:20px;transform:translateX(100%);transition:transform .22s ease;z-index:50;display:flex;flex-direction:column;gap:12px}
@@ -58,8 +63,16 @@
     <button class="sec" onclick="exportData('csv')">Export CSV</button>
   </div>
   <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;margin-bottom:8px">Event Timeline (UTC)</div>
-    <div id="timelineChart" style="display:flex;align-items:flex-end;gap:4px;height:72px;color:var(--muted)">No timeline data</div>
+    <div class="chart-head">
+      <div><strong>Security Analytics &amp; Event Timeline (UTC)</strong> <span id="chartSub" style="color:var(--muted);font-size:12px;margin-left:8px"></span></div>
+      <div class="chart-tabs">
+        <button id="tabBar" class="tab-on" onclick="setChartType('bar')">Bar Chart</button>
+        <button id="tabLine" class="sec" onclick="setChartType('line')">Line / Area</button>
+        <button id="tabDonut" class="sec" onclick="setChartType('donut')">Severity Donut</button>
+      </div>
+    </div>
+    <div id="chartArea" style="min-height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted)">Loading chart...</div>
+    <div class="legend" id="chartLegend"></div>
   </div>
   <div class="grid">
     <div class="card" style="overflow-x:auto">
@@ -84,8 +97,67 @@
   <pre id="inspector"></pre>
 </aside>
 <script>
-let lastEvents = [];
-let liveTimer = null;
+const SEV_COLORS = {critical:'#ef4444', high:'#f97316', medium:'#eab308', low:'#3b82f6'};
+const BAR_PALETTE = ['#10b981','#3b82f6','#8b5cf6','#f59e0b','#ec4899','#06b6d4'];
+let lastEvents = [], lastBuckets = [], lastSummary = {total_events:0,by_severity:{}}, chartType = 'bar', liveTimer = null;
+
+function setChartType(t){
+  chartType = t;
+  ['bar','line','donut'].forEach(k=>{
+    const el = document.getElementById('tab' + k[0].toUpperCase() + k.slice(1));
+    el.className = (k === t) ? 'tab-on' : 'sec';
+  });
+  renderChart();
+}
+function renderChart(){
+  const area = document.getElementById('chartArea');
+  const legend = document.getElementById('chartLegend');
+  const sub = document.getElementById('chartSub');
+  if (chartType === 'donut') {
+    const entries = ['critical','high','medium','low'].map(k=>({k, v:lastSummary.by_severity[k]||0, c:SEV_COLORS[k]})).filter(x=>x.v>0);
+    const total = entries.reduce((a,b)=>a+b.v,0);
+    sub.textContent = 'Distribution of indexed events by severity';
+    if (!total) { area.innerHTML = 'No severity data'; legend.innerHTML = ''; return; }
+    let offset = 0, r = 52, circ = 2 * Math.PI * r;
+    const rings = entries.map(e => {
+      const len = (e.v / total) * circ;
+      const seg = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${e.c}" stroke-width="20" stroke-dasharray="${len} ${circ-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 75 75)"/>`;
+      offset += len; return seg;
+    }).join('');
+    area.innerHTML = `<svg width="150" height="150" viewBox="0 0 150 150">${rings}<text x="75" y="72" text-anchor="middle" fill="#f3f4f6" font-size="18" font-weight="700">${total}</text><text x="75" y="90" text-anchor="middle" fill="#9ca3af" font-size="11">events</text></svg>`;
+    legend.innerHTML = entries.map(e=>`<span><span class="dot" style="background:${e.c}"></span>${e.k.toUpperCase()}: <b>${e.v}</b> (${Math.round(e.v/total*100)}%)</span>`).join('');
+    return;
+  }
+  if (!lastBuckets.length) { area.innerHTML = 'No timeline data'; legend.innerHTML = ''; sub.textContent = ''; return; }
+  const W = 900, H = 150, padL = 36, padB = 26, padT = 20, maxV = Math.max(1, ...lastBuckets.map(b=>b.count));
+  const plotW = W - padL - 20, plotH = H - padB - padT;
+  sub.textContent = `Hourly event volume (${lastBuckets.length} bucket${lastBuckets.length>1?'s':''})`;
+  if (chartType === 'bar') {
+    const bw = Math.min(72, Math.max(18, (plotW / lastBuckets.length) * 0.55));
+    const step = plotW / lastBuckets.length;
+    const bars = lastBuckets.map((b, idx)=>{
+      const bh = Math.max(4, (b.count / maxV) * plotH);
+      const x = padL + idx * step + (step - bw) / 2;
+      const y = padT + plotH - bh;
+      const col = BAR_PALETTE[idx % BAR_PALETTE.length];
+      const lbl = b.time.slice(5,16).replace('T',' ');
+      return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${col}"><title>${b.time}: ${b.count} events</title></rect><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" fill="#e5e7eb" font-size="11" font-weight="700">${b.count}</text><text x="${x+bw/2}" y="${H-6}" text-anchor="middle" fill="#9ca3af" font-size="10">${lbl}</text>`;
+    }).join('');
+    area.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:150px"><line x1="${padL}" y1="${padT+plotH}" x2="${W-10}" y2="${padT+plotH}" stroke="#374151"/>${bars}</svg>`;
+    legend.innerHTML = `<span><span class="dot" style="background:#10b981"></span>Events per UTC hour bucket (hover bars for full timestamp)</span>`;
+    return;
+  }
+  const pts = lastBuckets.map((b, idx)=>{
+    const x = padL + (lastBuckets.length === 1 ? plotW/2 : (idx / (lastBuckets.length - 1)) * plotW);
+    const y = padT + plotH - (b.count / maxV) * plotH;
+    return {x, y, b};
+  });
+  const poly = pts.map(p=>`${p.x},${p.y}`).join(' ');
+  const areaPts = `${pts[0].x},${padT+plotH} ${poly} ${pts[pts.length-1].x},${padT+plotH}`;
+  const dots = pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="#38bdf8"><title>${p.b.time}: ${p.b.count}</title></circle><text x="${p.x}" y="${p.y-8}" text-anchor="middle" fill="#e5e7eb" font-size="11" font-weight="700">${p.b.count}</text><text x="${p.x}" y="${H-6}" text-anchor="middle" fill="#9ca3af" font-size="10">${p.b.time.slice(5,16).replace('T',' ')}</text>`).join('');
+  area.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:150px"><polygon points="${areaPts}" fill="rgba(56,189,248,0.18)"/><polyline points="${poly}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>${dots}</svg>`;
+  legend.innerHTML = `<span><span class="dot" style="background:#38bdf8"></span>Event trend over time (UTC)</span>`;
+}
 function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawerTitle').textContent = title;
   document.getElementById('drawerMeta').textContent = meta || `${obj.platform||''} • ${obj.hostname||''} • ${obj.source||''} • ${obj.timestamp||''}`;
@@ -93,10 +165,7 @@ function openDrawer(obj, title='Event Inspector', meta=''){
   document.getElementById('drawer').classList.add('open');
   document.getElementById('backdrop').classList.add('open');
 }
-function closeDrawer(){
-  document.getElementById('drawer').classList.remove('open');
-  document.getElementById('backdrop').classList.remove('open');
-}
+function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 function filterSev(sev){ fSev.value = (fSev.value === sev) ? '' : sev; loadAll(); }
 function filterIp(ip){ fIp.value = (fIp.value === ip) ? '' : ip; loadAll(); }
@@ -114,38 +183,34 @@ function exportData(fmt){
     const cols = ['timestamp','severity','platform','hostname','source','source_ip','username','message'];
     text = [cols.join(','), ...lastEvents.map(e => cols.map(c => `"${String(e[c]??'').replaceAll('"','""')}"`).join(','))].join('\n');
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], {type: mime}));
-  a.download = `logsentinel-events.${ext}`;
-  a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: mime})); a.download = `logsentinel-events.${ext}`; a.click();
 }
 async function loadAll(){
   const h = await (await fetch('/api/v1/health')).json();
   document.getElementById('osBadge').textContent = 'OpenSearch: ' + h.opensearch;
   const s = await (await fetch('/api/v1/analytics/summary')).json();
+  lastSummary = s;
   document.getElementById('kTotal').textContent = s.total_events;
   document.getElementById('kCrit').textContent = (s.by_severity.critical||0) + (s.by_severity.high||0);
   document.getElementById('kPlat').textContent = Object.entries(s.by_platform).map(([k,v])=>`${k}: ${v}`).join(', ') || '-';
   const maxSev = Math.max(1, ...Object.values(s.by_severity));
   document.getElementById('sevChart').innerHTML = ['critical','high','medium','low'].map(k=>{
-    const v = s.by_severity[k]||0;
-    const active = fSev.value === k ? 'outline:1px solid var(--accent);' : '';
-    return `<div class="clickable" style="${active}" onclick="filterSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxSev*100)}%;background:var(--accent)"></div></div></div>`;
+    const v = s.by_severity[k]||0, col = SEV_COLORS[k];
+    const active = fSev.value === k ? `outline:1px solid ${col};` : '';
+    return `<div class="clickable" style="${active}" onclick="filterSev('${k}')"><div style="display:flex;justify-content:space-between;font-size:12px"><span class="sev ${k}">${k}</span><b>${v}</b></div><div style="height:6px;background:#1f2937;border-radius:4px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v/maxSev*100)}%;background:${col}"></div></div></div>`;
   }).join('');
   document.getElementById('topIps').innerHTML = s.top_ips.map(x=>`<div class="clickable" style="display:flex;justify-content:space-between" onclick="filterIp('${x.ip}')"><span>${x.ip}</span><b>${x.count}</b></div>`).join('') || 'No IPs indexed';
   const ag = await (await fetch('/api/v1/agents')).json();
   document.getElementById('agentsBox').innerHTML = ag.agents.length ? ag.agents.map(a=>`<div style="padding:4px 0;font-size:12px"><b>${a.hostname}</b> (${a.platform})</div>`).join('') : 'No agents registered';
   const tl = await (await fetch('/api/v1/analytics/timeline')).json();
-  const maxTl = Math.max(1, ...(tl.buckets||[]).map(b=>b.count));
-  document.getElementById('timelineChart').innerHTML = (tl.buckets||[]).length ? tl.buckets.map(b=>`<div title="${b.time}: ${b.count} events" style="flex:1;min-width:8px;height:${Math.max(8,Math.round(b.count/maxTl*100))}%;background:var(--accent);border-radius:3px 3px 0 0"></div>`).join('') : 'No timeline data';
+  lastBuckets = tl.buckets || [];
+  renderChart();
   const inc = await (await fetch('/api/v1/incidents')).json();
   document.getElementById('kInc').textContent = inc.count;
   const incBox = document.getElementById('incBox'); incBox.innerHTML = '';
   if (!inc.incidents.length) { incBox.textContent = 'No correlated incidents.'; }
   inc.incidents.forEach(i=>{
-    const div = document.createElement('div');
-    div.className = 'clickable';
-    div.style.borderBottom = '1px solid var(--border)';
+    const div = document.createElement('div'); div.className = 'clickable'; div.style.borderBottom = '1px solid var(--border)';
     div.innerHTML = `<span class="sev ${i.severity}">${i.severity}</span> <b>${i.title}</b><div style="font-size:12px;color:var(--muted);margin-top:4px">${i.stages.join(' &rarr; ')} (${i.event_count} events)<div>${(i.mitre||[]).map(m=>`<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 6px;border-radius:4px;background:#1e293b;color:#93c5fd;font-size:11px">${m}</span>`).join('')}</div></div>`;
     div.onclick = () => openDrawer(i, 'Incident Inspector', `${i.incident_id} • ${i.severity.toUpperCase()}`);
     incBox.appendChild(div);
