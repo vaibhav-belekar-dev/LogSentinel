@@ -12,3 +12,10 @@ def test_correlates_compromise_and_priv_esc():
     assert inc[0]["stages"] == ["Failed Logins", "Successful Login", "Privilege Escalation"]
     assert "T1110 Brute Force" in inc[0]["mitre"]
     assert "T1548 Abuse Elevation" in inc[0]["mitre"]
+
+def test_correlates_custom_browser_rule():
+    events = [{"message": "powershell -EncodedCommand ZQBjAGgAbwA=", "raw_event": ""}]
+    rules = [{"rule_id": "RULE-ABC", "title": "Encoded PowerShell", "severity": "critical", "pattern": "(?i)-encodedcommand", "threshold": 1}]
+    inc = correlate_events(events, custom_rules=rules)
+    assert len(inc) == 1
+    assert inc[0]["incident_id"] == "INC-RULE-ABC"

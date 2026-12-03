@@ -72,7 +72,7 @@ async def dashboard():
 @app.get("/api/v1/incidents")
 async def get_incidents() -> dict:
     evs = await search_events(limit=500)
-    inc = correlate_events(evs)
+    inc = correlate_events(evs, custom_rules=list_rules())
     return {"count": len(inc), "incidents": inc}
 
 class AgentRegister(BaseModel):

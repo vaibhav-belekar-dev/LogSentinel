@@ -18,10 +18,14 @@ services:
     container_name: logsentinel-backend
     environment:
       - OPENSEARCH_URL=http://opensearch:9200
+      - META_DB_PATH=/app/data/logsentinel_meta.db
     ports:
       - "8080:8080"
+    volumes:
+      - meta-data:/app/data
     depends_on:
       - opensearch
 
 volumes:
   opensearch-data:
+  meta-data:

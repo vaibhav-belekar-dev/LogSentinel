@@ -1,7 +1,8 @@
+import re
 from collections import defaultdict
 from typing import Any
 
-def correlate_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def correlate_events(events: list[dict[str, Any]], custom_rules: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     incidents: list[dict[str, Any]] = []
     by_user_host: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     by_ip: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -29,11 +30,8 @@ def correlate_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             incidents.append({
                 "incident_id": f"INC-COMP-{host}-{user}",
                 "title": f"Potential Account Compromise: {user}@{host}",
-                "severity": sev,
-                "stages": stages,
-                "mitre": mitre,
-                "event_count": len(evs),
-                "evidence": [e.get("message", "") for e in evs[:5]],
+                "severity": sev, "stages": stages, "mitre": mitre,
+                "event_count": len(evs), "evidence": [e.get("message", "") for e in evs[:5]],
             })
 
     for ip, evs in by_ip.items():
@@ -42,11 +40,26 @@ def correlate_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             incidents.append({
                 "incident_id": f"INC-MULTI-{ip}",
                 "title": f"Multi-Vector Activity (Web + SSH) from {ip}",
-                "severity": "high",
-                "stages": ["Web Probing", "Auth Targeting"],
+                "severity": "high", "stages": ["Web Probing", "Auth Targeting"],
                 "mitre": ["T1595 Active Scanning", "T1110 Brute Force"],
-                "event_count": len(evs),
-                "evidence": [e.get("message", "") for e in evs[:5]],
+                "event_count": len(evs), "evidence": [e.get("message", "") for e in evs[:5]],
+            })
+
+    for rule in custom_rules or []:
+        try:
+            rx = re.compile(rule["pattern"])
+        except re.error:
+            continue
+        matched = [e for e in events if rx.search(f"{e.get('message','')} {e.get('raw_event','')}")]
+        if len(matched) >= int(rule.get("threshold", 1)):
+            incidents.append({
+                "incident_id": f"INC-{rule['rule_id']}",
+                "title": f"Custom Rule: {rule['title']}",
+                "severity": rule.get("severity", "high"),
+                "stages": [f"Pattern: {rule['pattern']}"],
+                "mitre": ["Custom Rule"],
+                "event_count": len(matched),
+                "evidence": [e.get("message", "") for e in matched[:5]],
             })
 
     rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
