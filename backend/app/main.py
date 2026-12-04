@@ -11,6 +11,7 @@ import os
 from fastapi import Header, HTTPException
 from backend.app.services.agent_store import verify_api_key
 from backend.app.services.rules_store import add_rule, delete_rule, list_rules
+from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks
 from backend.app.services.correlator import correlate_events
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -113,3 +114,33 @@ async def api_add_rule(req: RuleCreate) -> dict:
 @app.delete("/api/v1/rules/{rule_id}")
 async def api_delete_rule(rule_id: str) -> dict:
     return {"deleted": delete_rule(rule_id)}
+class WebhookCreate(BaseModel):
+    name: str
+    url: str
+    min_severity: str = "high"
+
+@app.get("/api/v1/webhooks")
+async def api_list_webhooks() -> dict:
+    items = list_webhooks()
+    return {"count": len(items), "webhooks": items}
+
+@app.post("/api/v1/webhooks")
+async def api_add_webhook(req: WebhookCreate) -> dict:
+    return add_webhook(req.name, req.url, req.min_severity)
+
+@app.delete("/api/v1/webhooks/{webhook_id}")
+async def api_delete_webhook(webhook_id: str) -> dict:
+    return {"deleted": delete_webhook(webhook_id)}
+
+@app.post("/api/v1/webhooks/test")
+async def api_test_webhooks() -> dict:
+    hooks = list_webhooks()
+    sent = 0
+    for h in hooks:
+        try:
+            code = await dispatch_alert(h["url"], "Test Alert from LogSentinel SIEM", "high", "Webhook connection verified")
+            if 200 <= code < 300:
+                sent += 1
+        except Exception:
+            pass
+    return {"configured": len(hooks), "sent": sent}
