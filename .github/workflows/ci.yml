@@ -15,4 +15,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]" -r backend/requirements.txt
-      - run: pytest -v tests backend/tests/test_agents.py backend/tests/test_correlator.py backend/tests/test_win_enricher.py backend/tests/test_rules_api.py backend/tests/test_webhooks.py
+      - run: pytest -v tests backend/tests/test_agents.py backend/tests/test_correlator.py backend/tests/test_win_enricher.py backend/tests/test_rules_api.py backend/tests/test_webhooks.py backend/tests/test_evtx.py backend/tests/test_ws.py

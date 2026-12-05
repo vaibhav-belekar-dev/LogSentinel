@@ -23,6 +23,7 @@ services:
       - "8080:8080"
     volumes:
       - meta-data:/app/data
+      - ./frontend/dist:/app/react-dist:ro
     depends_on:
       - opensearch
 

@@ -3,6 +3,7 @@ import httpx
 from pathlib import Path
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
 from pydantic import BaseModel
@@ -158,3 +159,8 @@ async def ws_events(websocket: WebSocket):
             await websocket.receive_text()
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
+
+for d in [Path("/app/react-dist"), Path("frontend/dist")]:
+    if d.is_dir():
+        app.mount("/react", StaticFiles(directory=str(d), html=True), name="react-ui")
+        break
