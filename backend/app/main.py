@@ -14,6 +14,7 @@ from backend.app.services.agent_store import verify_api_key
 from backend.app.services.rules_store import add_rule, delete_rule, list_rules
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks
 from backend.app.services.correlator import correlate_events
+from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
 from logsentinel.detector import analyze_events
