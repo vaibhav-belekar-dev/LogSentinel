@@ -8,7 +8,8 @@ from backend.app.models.event import IngestBatch, NormalizedEvent
 from pydantic import BaseModel
 from backend.app.services.agent_store import list_agents, register_agent
 import os
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
+from backend.app.services.ws_manager import ws_manager
 from backend.app.services.agent_store import verify_api_key
 from backend.app.services.rules_store import add_rule, delete_rule, list_rules
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks
@@ -40,7 +41,9 @@ async def ingest_events(batch: IngestBatch, x_api_key: str | None = Header(defau
         if not x_api_key or not verify_api_key(x_api_key):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
     enriched = [enrich_windows_event(ev) for ev in batch.events]
-    return {"indexed": await bulk_index_events(enriched)}
+    n = await bulk_index_events(enriched)
+    await ws_manager.broadcast_events([e.model_dump() for e in enriched])
+    return {"indexed": n}
 
 @app.post("/api/v1/logs/upload")
 async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"), hostname: str = Form("uploaded-host")) -> dict:
@@ -56,7 +59,9 @@ async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"
             source=ev.source, message=ev.message, raw_event=ev.raw,
         ) for ev in parsed
     ]
-    return {"filename": file.filename, "indexed": await bulk_index_events(norm), "findings": [{"rule_id": f.rule_id, "title": f.title, "severity": f.severity, "count": f.count} for f in findings]}
+    n = await bulk_index_events(norm)
+    await ws_manager.broadcast_events([e.model_dump() for e in norm])
+    return {"filename": file.filename, "indexed": n, "findings": [{"rule_id": f.rule_id, "title": f.title, "severity": f.severity, "count": f.count} for f in findings]}
 
 @app.get("/api/v1/events")
 async def get_events(q: str = "", platform: str = "", severity: str = "", source_ip: str = "", limit: int = 100) -> dict:
@@ -144,3 +149,11 @@ async def api_test_webhooks() -> dict:
         except Exception:
             pass
     return {"configured": len(hooks), "sent": sent}
+@app.websocket("/ws/events")
+async def ws_events(websocket: WebSocket):
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)

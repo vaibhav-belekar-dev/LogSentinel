@@ -420,8 +420,27 @@ function onRangeChange(){ zoomWindow = null; document.getElementById('resetZoomB
 function resetZoom(){ zoomWindow = null; document.getElementById('resetZoomBtn').style.display='none'; document.getElementById('zoomLabel').textContent='Drag across bars to zoom'; renderAll(); }
 function toggleLive(){
   const btn = document.getElementById('liveBtn');
-  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; btn.textContent = 'Live Tail: OFF'; btn.className = 'sec'; }
-  else { liveTimer = setInterval(fetchServerData, 5000); btn.innerHTML = '<span class="pulse"></span>Live Tail: ON'; btn.className = 'sec live-on'; fetchServerData(); }
+  if (liveTimer || wsConn) {
+    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+    if (wsConn) { wsConn.close(); wsConn = null; }
+    btn.textContent = 'Live Tail: OFF'; btn.className = 'sec';
+  } else {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    wsConn = new WebSocket(`${proto}//${location.host}/ws/events`);
+    wsConn.onmessage = (m) => {
+      try {
+        const msg = JSON.parse(m.data);
+        if (msg.events) {
+          const incoming = msg.events.map(e => ({...e, _ts: Date.parse(e.timestamp)||Date.now(), _lvl: normLevel(e), _svc: e.service || e.source || 'system'}));
+          rawEvents = [...incoming, ...rawEvents].slice(0, 1000);
+          renderAll();
+        }
+      } catch {}
+    };
+    liveTimer = setInterval(fetchServerData, 10000);
+    btn.innerHTML = '<span class="pulse"></span>Live Tail: WS ON'; btn.className = 'sec live-on';
+    fetchServerData();
+  }
 }
 function exportData(fmt){
   if (!visibleEvents.length) return;
