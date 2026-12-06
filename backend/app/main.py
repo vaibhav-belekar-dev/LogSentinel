@@ -27,6 +27,10 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 def _sev(lvl: str) -> str:
     return {"CRITICAL": "critical", "ERROR": "high", "WARN": "medium"}.get(lvl.upper(), "low")
 
+@app.get("/api/v1/config")
+async def get_config() -> dict:
+    return {"default_mode": os.getenv("LOGSENTINEL_MODE", "all").lower()}
+
 @app.get("/api/v1/health")
 async def health() -> dict:
     status = "unreachable"

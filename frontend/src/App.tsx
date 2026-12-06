@@ -77,7 +77,10 @@ export default function App() {
     } catch { setOsStatus("unreachable"); }
   }
 
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => {
+    fetch("/api/v1/config").then(r => r.json()).then(c => { if (c.default_mode === "windows" || c.default_mode === "linux") { setPlatMode(c.default_mode); setUpPlat(c.default_mode); } }).catch(() => {});
+    fetchAll();
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelected(null); };
     window.addEventListener("keydown", onKey);
