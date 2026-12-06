@@ -73,8 +73,8 @@ async def get_events(q: str = "", platform: str = "", severity: str = "", source
 @app.get("/api/v1/analytics/summary")
 async def get_analytics_summary() -> dict:
     return await analytics_summary()
-@app.get("/")
-async def dashboard():
+@app.get("/classic")
+async def classic_dashboard():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 @app.get("/api/v1/incidents")
@@ -162,5 +162,5 @@ async def ws_events(websocket: WebSocket):
 
 for d in [Path("/app/react-dist"), Path("frontend/dist")]:
     if d.is_dir():
-        app.mount("/react", StaticFiles(directory=str(d), html=True), name="react-ui")
+        app.mount("/", StaticFiles(directory=str(d), html=True), name="react-ui")
         break

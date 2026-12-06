@@ -3,7 +3,7 @@ from logsentinel.cli import main
 
 
 def test_version():
-    assert __version__ == "1.0.0"
+    assert __version__ == "2.0.0"
 
 
 def test_cli_help_runs(capsys):
