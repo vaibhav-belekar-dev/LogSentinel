@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Lvl = "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
+type PlatMode = "all" | "windows" | "linux";
 interface LogEvent {
   event_id?: string; timestamp: string; severity?: string; level?: string;
   source?: string; service?: string; source_ip?: string; hostname?: string;
-  platform?: string; status_code?: number; message: string; _ts: number; _lvl: Lvl; _svc: string;
+  platform?: string; status_code?: number; original_event_id?: number | string; message: string; _ts: number; _lvl: Lvl; _svc: string;
 }
 interface Incident {
   incident_id: string; title: string; severity: string; stages: string[];
@@ -37,6 +38,7 @@ export default function App() {
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [osStatus, setOsStatus] = useState("checking...");
+  const [platMode, setPlatMode] = useState<PlatMode>("all");
   const [query, setQuery] = useState("");
   const [facetQ, setFacetQ] = useState("");
   const [range, setRange] = useState("all");
@@ -135,7 +137,8 @@ export default function App() {
   const visible = useMemo(() => {
     const now = Date.now(), rms = ({ "15m": 900e3, "1h": 3600e3, "6h": 21600e3, "24h": 86400e3, "7d": 7 * 86400e3 } as Record<string, number>)[range];
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return raw.filter((e) => {
+    const base = platMode === "all" ? raw : raw.filter((e) => (e.platform || "linux").toLowerCase() === platMode);
+    return base.filter((e) => {
       if (hiddenLvls.has(e._lvl)) return false;
       if (selLvls.size && !selLvls.has(e._lvl)) return false;
       if (selSvcs.size && !selSvcs.has(e._svc)) return false;
@@ -152,7 +155,7 @@ export default function App() {
       }
       return true;
     });
-  }, [raw, query, range, selLvls, selSvcs, selCodes, hiddenLvls, zoom]);
+  }, [raw, platMode, query, range, selLvls, selSvcs, selCodes, hiddenLvls, zoom]);
 
   const { buckets, maxVal, stepSec } = useMemo(() => {
     if (!visible.length) return { buckets: [], maxVal: 1, stepSec: 1 };
@@ -209,6 +212,7 @@ export default function App() {
           <button onClick={() => setSideOpen(!sideOpen)} style={{ background: "var(--bg-elevated)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>&#9776;</button>
           <strong style={{ fontSize: 17 }}>LogSentinel SIEM (React)</strong>
           <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 999, background: "rgba(16,185,129,0.15)", color: "#10B981", border: "1px solid rgba(16,185,129,0.3)" }}>OpenSearch: {osStatus}</span>
+          <div style={{ display: "flex", gap: 4, background: "var(--bg-canvas)", padding: 3, borderRadius: 8, border: "1px solid var(--border-subtle)" }}>{([["all","All SIEM"],["windows","Windows"],["linux","Linux"]] as const).map(([m,lbl])=>(<button key={m} onClick={()=>{setPlatMode(m);if(m!=="all")setUpPlat(m);}} style={{padding:"5px 10px",fontSize:12,fontWeight:700,borderRadius:6,cursor:"pointer",border:"none",background:platMode===m?"var(--accent-primary)":"transparent",color:platMode===m?"var(--bg-canvas)":"var(--text-secondary)"}}>{lbl}</button>))}</div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button onClick={loadDemo} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>Load Demo Stream</button>
