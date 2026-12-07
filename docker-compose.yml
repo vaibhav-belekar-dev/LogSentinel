@@ -21,6 +21,9 @@ services:
       - META_DB_PATH=/app/data/logsentinel_meta.db
       - LOGSENTINEL_MODE=${LOGSENTINEL_MODE:-all}
       - REQUIRE_DASHBOARD_AUTH=${REQUIRE_DASHBOARD_AUTH:-true}
+      - LOGSENTINEL_ADMIN_PASSWORD=${LOGSENTINEL_ADMIN_PASSWORD:-admin123}
+      - LOGSENTINEL_ANALYST_PASSWORD=${LOGSENTINEL_ANALYST_PASSWORD:-analyst123}
+      - LOGSENTINEL_JWT_SECRET=${LOGSENTINEL_JWT_SECRET:-logsentinel-dev-secret-change-me}
     ports:
       - "8080:8080"
     volumes:

@@ -360,7 +360,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            placeholder="Default: admin123 or analyst123"
+            placeholder="Enter your password"
             style={{ width: "100%", boxSizing: "border-box", background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "9px 11px", color: "#f8fafc", marginBottom: "18px", fontSize: "14px" }}
           />
           <button
