@@ -17,3 +17,9 @@ Open **http://localhost:8080** (React + TypeScript Obsidian Slate Console) or **
 - **Attack Correlation Engine:** Links multi-stage events (`Failed Logins -> Successful Login -> Privilege Escalation`) with **MITRE ATT&CK** tags (`T1110`, `T1078`, `T1548`, `T1595`).
 - **Custom Rules & Alert Webhooks:** Manage regex rules and Discord/Slack webhooks directly from the UI.
 - **Multi-Format Ingestion:** Supports `auth.log`, Nginx/Apache, JSON, generic logs, and Windows `.evtx` binary files.
+
+## Dashboard Authentication (v2.1.0)
+When `REQUIRE_DASHBOARD_AUTH=true` (enabled by default in `docker-compose.yml`), the SIEM console requires sign-in:
+- **Admin** (`admin` / `admin123`): Full access (manage rules, webhooks, and alerts).
+- **Analyst** (`analyst` / `analyst123`): Read-only access to rules/webhooks, full log search & investigation.
+- Override defaults via `LOGSENTINEL_ADMIN_PASSWORD`, `LOGSENTINEL_ANALYST_PASSWORD`, and `LOGSENTINEL_JWT_SECRET`.

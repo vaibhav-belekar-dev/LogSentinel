@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 import httpx
 from pathlib import Path
-from fastapi import FastAPI, File, Form, UploadFile
+from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users
+from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,14 +24,53 @@ from logsentinel.parsers import parse_line
 
 app = FastAPI(title="LogSentinel SIEM API", version="2.1.0")
 seed_default_rules()
+seed_default_users()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def _sev(lvl: str) -> str:
     return {"CRITICAL": "critical", "ERROR": "high", "WARN": "medium"}.get(lvl.upper(), "low")
 
+
+def auth_required() -> bool:
+    return os.getenv("REQUIRE_DASHBOARD_AUTH", "false").lower() == "true"
+
+
+def get_current_user(authorization: str | None = Header(default=None)) -> dict:
+    if not auth_required():
+        return {"username": "local", "role": "admin"}
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    token = authorization.split(" ", 1)[1].strip()
+    user = decode_access_token(token)
+    if not user or not user.get("username"):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return user
+
+
+def require_admin(user: dict = Depends(get_current_user)) -> dict:
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+    return user
+
+
+@app.post("/api/v1/auth/login")
+async def login(payload: dict) -> dict:
+    username = str(payload.get("username", "")).strip()
+    password = str(payload.get("password", ""))
+    user = authenticate_user(username, password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    token = create_access_token(user["username"], user["role"])
+    return {"access_token": token, "token_type": "bearer", "user": user}
+
+
+@app.get("/api/v1/auth/me")
+async def auth_me(user: dict = Depends(get_current_user)) -> dict:
+    return user
+
 @app.get("/api/v1/config")
 async def get_config() -> dict:
-    return {"default_mode": os.getenv("LOGSENTINEL_MODE", "all").lower()}
+    return {"default_mode": os.getenv("LOGSENTINEL_MODE", "all").lower(), "auth_required": auth_required()}
 
 @app.get("/api/v1/health")
 async def health() -> dict:
@@ -118,14 +158,14 @@ async def api_list_rules() -> dict:
     return {"count": len(items), "rules": items}
 
 @app.post("/api/v1/rules")
-async def api_add_rule(req: RuleCreate) -> dict:
+async def api_add_rule(req: RuleCreate, _: dict = Depends(require_admin)) -> dict:
     try:
         return add_rule(req.title, req.severity, req.pattern, req.threshold)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid rule: {exc}")
 
 @app.delete("/api/v1/rules/{rule_id}")
-async def api_delete_rule(rule_id: str) -> dict:
+async def api_delete_rule(rule_id: str, _: dict = Depends(require_admin)) -> dict:
     return {"deleted": delete_rule(rule_id)}
 class WebhookCreate(BaseModel):
     name: str
@@ -138,15 +178,15 @@ async def api_list_webhooks() -> dict:
     return {"count": len(items), "webhooks": items}
 
 @app.post("/api/v1/webhooks")
-async def api_add_webhook(req: WebhookCreate) -> dict:
+async def api_add_webhook(req: WebhookCreate, _: dict = Depends(require_admin)) -> dict:
     return add_webhook(req.name, req.url, req.min_severity)
 
 @app.delete("/api/v1/webhooks/{webhook_id}")
-async def api_delete_webhook(webhook_id: str) -> dict:
+async def api_delete_webhook(webhook_id: str, _: dict = Depends(require_admin)) -> dict:
     return {"deleted": delete_webhook(webhook_id)}
 
 @app.post("/api/v1/webhooks/test")
-async def api_test_webhooks() -> dict:
+async def api_test_webhooks(_: dict = Depends(require_admin)) -> dict:
     hooks = list_webhooks()
     sent = 0
     for h in hooks:

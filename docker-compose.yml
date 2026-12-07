@@ -20,6 +20,7 @@ services:
       - OPENSEARCH_URL=http://opensearch:9200
       - META_DB_PATH=/app/data/logsentinel_meta.db
       - LOGSENTINEL_MODE=${LOGSENTINEL_MODE:-all}
+      - REQUIRE_DASHBOARD_AUTH=${REQUIRE_DASHBOARD_AUTH:-true}
     ports:
       - "8080:8080"
     volumes:
