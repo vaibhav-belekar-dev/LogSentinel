@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import httpx
 from pathlib import Path
+from backend.app.services.incident_store import get_triage_map, set_incident_triage
 from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
@@ -52,6 +53,21 @@ def require_admin(user: dict = Depends(get_current_user)) -> dict:
         raise HTTPException(status_code=403, detail="Admin role required")
     return user
 
+
+
+
+@app.post("/api/v1/incidents/{incident_id}/triage")
+async def api_triage_incident(incident_id: str, payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    try:
+        triage = set_incident_triage(
+            incident_id=incident_id,
+            status=str(payload.get("status", "open")),
+            note=str(payload.get("note", "")),
+            updated_by=str(user.get("username", "analyst")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"triage": triage}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:

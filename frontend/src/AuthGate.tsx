@@ -11,6 +11,18 @@ interface ManagedUser {
   created_at: string;
 }
 
+interface IncidentItem {
+  id?: string;
+  title?: string;
+  severity?: string;
+  mitre_id?: string;
+  mitre_name?: string;
+  count?: number;
+  status?: string;
+  note?: string;
+  updated_by?: string;
+}
+
 const TOKEN_KEY = "logsentinel_token";
 const USER_KEY = "logsentinel_user";
 
@@ -40,6 +52,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [newUserPw, setNewUserPw] = useState("");
   const [newUserRole, setNewUserRole] = useState<"analyst" | "admin">("analyst");
   const [userMsg, setUserMsg] = useState("");
+
+  // Incident Triage Modal State
+  const [showTriage, setShowTriage] = useState(false);
+  const [incidents, setIncidents] = useState<IncidentItem[]>([]);
+  const [triageEdits, setTriageEdits] = useState<Record<string, { status: string; note: string }>>({});
+  const [triageMsg, setTriageMsg] = useState("");
 
   useEffect(() => {
     const origFetch = window.fetch.bind(window);
@@ -97,6 +115,24 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function loadIncidents() {
+    setTriageMsg("");
+    const res = await fetch("/api/v1/incidents");
+    if (res.ok) {
+      const data = await res.json();
+      const list = (data.incidents || []) as IncidentItem[];
+      setIncidents(list);
+      const map: Record<string, { status: string; note: string }> = {};
+      for (const inc of list) {
+        const key = String(inc.id || inc.title || "");
+        if (key) {
+          map[key] = { status: inc.status || "open", note: inc.note || "" };
+        }
+      }
+      setTriageEdits(map);
+    }
+  }
+
   function openAccountModal() {
     setPwMsg("");
     setUserMsg("");
@@ -104,6 +140,28 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     if (user?.role === "admin") {
       loadUsers().catch(() => {});
     }
+  }
+
+  function openTriageModal() {
+    setShowTriage(true);
+    loadIncidents().catch(() => {});
+  }
+
+  async function saveTriage(incidentKey: string) {
+    const edit = triageEdits[incidentKey] || { status: "open", note: "" };
+    setTriageMsg("");
+    const res = await fetch(`/api/v1/incidents/${encodeURIComponent(incidentKey)}/triage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(edit),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setTriageMsg(err.detail || "Failed to save triage");
+      return;
+    }
+    setTriageMsg(`Saved triage for "${incidentKey}".`);
+    await loadIncidents();
   }
 
   async function handleLogin(e: FormEvent) {
@@ -185,6 +243,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setShowAccount(false);
+    setShowTriage(false);
     setUser(null);
   }
 
@@ -240,23 +299,95 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {authRequired && user && (
+      {(!authRequired || user) && (
         <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.94)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)" }}>
-          <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
-            {user.username} ({user.role})
-          </span>
+          {user && (
+            <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
+              {user.username} ({user.role})
+            </span>
+          )}
           <button
-            onClick={openAccountModal}
-            style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}
+            onClick={openTriageModal}
+            style={{ background: "transparent", border: "none", color: "#fbbf24", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
           >
-            Account
+            Triage
           </button>
-          <button
-            onClick={handleLogout}
-            style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}
-          >
-            Sign Out
-          </button>
+          {authRequired && user && (
+            <>
+              <button
+                onClick={openAccountModal}
+                style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}
+              >
+                Account
+              </button>
+              <button
+                onClick={handleLogout}
+                style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}
+              >
+                Sign Out
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {showTriage && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>SOC Incident Triage</div>
+              <button onClick={() => setShowTriage(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "16px" }}>?</button>
+            </div>
+            {triageMsg && <div style={{ fontSize: "12px", color: "#93c5fd", marginBottom: "10px" }}>{triageMsg}</div>}
+            {incidents.length === 0 ? (
+              <div style={{ fontSize: "13px", color: "#94a3b8", padding: "12px 0" }}>No correlated incidents detected yet.</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                {incidents.map((inc, idx) => {
+                  const key = String(inc.id || inc.title || idx);
+                  const edit = triageEdits[key] || { status: inc.status || "open", note: inc.note || "" };
+                  return (
+                    <div key={key} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "12px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                        <div style={{ fontWeight: 600, fontSize: "13px", color: "#f8fafc" }}>{inc.title || key}</div>
+                        <span style={{ fontSize: "11px", color: "#fbbf24" }}>
+                          {inc.severity || "HIGH"} {inc.mitre_id ? `? ${inc.mitre_id}` : ""}
+                        </span>
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "135px 1fr auto", gap: "8px", alignItems: "center" }}>
+                        <select
+                          value={edit.status}
+                          onChange={(e) => setTriageEdits({ ...triageEdits, [key]: { ...edit, status: e.target.value } })}
+                          style={{ background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "6px 8px", color: "#f8fafc", fontSize: "12px" }}
+                        >
+                          <option value="open">open</option>
+                          <option value="investigating">investigating</option>
+                          <option value="resolved">resolved</option>
+                        </select>
+                        <input
+                          placeholder="Analyst investigation note..."
+                          value={edit.note}
+                          onChange={(e) => setTriageEdits({ ...triageEdits, [key]: { ...edit, note: e.target.value } })}
+                          style={{ background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "6px 9px", color: "#f8fafc", fontSize: "12px" }}
+                        />
+                        <button
+                          onClick={() => saveTriage(key)}
+                          style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+                        >
+                          Save
+                        </button>
+                      </div>
+                      {inc.updated_by && (
+                        <div style={{ marginTop: "6px", fontSize: "11px", color: "#64748b" }}>
+                          Last updated by {inc.updated_by}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
