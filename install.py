@@ -8,6 +8,19 @@ import subprocess
 import sys
 
 
+def prompt_password(role_label: str) -> str:
+    while True:
+        pw = getpass(f"Set {role_label} password (leave blank to auto-generate): ").strip()
+        if not pw:
+            pw = secrets.token_urlsafe(12)
+            print(f"Generated {role_label} password: {pw}")
+            return pw
+        confirm = getpass(f"Re-enter {role_label} password: ").strip()
+        if pw == confirm:
+            return pw
+        print("Passwords do not match. Please try again.")
+
+
 def main() -> int:
     print("=== LogSentinel SIEM Installer ===")
     print("Choose your primary LogSentinel mode:")
@@ -18,16 +31,8 @@ def main() -> int:
     choice = input("Enter choice [1/2/3] (default 3): ").strip() or "3"
     mode = {"1": "windows", "2": "linux", "3": "all"}.get(choice, "all")
 
-    admin_pw = getpass("Set Admin password (leave blank to auto-generate): ").strip()
-    if not admin_pw:
-        admin_pw = secrets.token_urlsafe(12)
-        print(f"Generated Admin password: {admin_pw}")
-
-    analyst_pw = getpass("Set Analyst password (leave blank to auto-generate): ").strip()
-    if not analyst_pw:
-        analyst_pw = secrets.token_urlsafe(12)
-        print(f"Generated Analyst password: {analyst_pw}")
-
+    admin_pw = prompt_password("Admin")
+    analyst_pw = prompt_password("Analyst")
     jwt_secret = secrets.token_hex(32)
 
     env_content = (
