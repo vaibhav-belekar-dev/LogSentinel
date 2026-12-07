@@ -12,3 +12,8 @@
 - **Built-in Detection Rules Pack:** Seeded default Windows Sysmon & Linux threat rules on startup (`rules_store.py`).
 - **Auto-Triggered Alert Webhooks:** Correlated incidents automatically dispatch to Discord/Slack webhooks with deduplication (`webhook_store.py`).
 - **Dashboard Login & RBAC:** PBKDF2-SHA256 + HS256 JWT authentication (`auth_store.py`), `admin` / `analyst` roles, `AuthGate.tsx` sign-in console, and `REQUIRE_DASHBOARD_AUTH` support.
+
+## v2.2.0 (Current)
+- **User Management & Password Change:** Admin user CRUD (`/api/v1/users`) and self-service password updates (`/api/v1/auth/password`) in SQLite + UI.
+- **SOC Incident Triage Workflow:** Persistent `open` / `investigating` / `resolved` status and analyst notes (`/api/v1/incidents/{id}/triage`) + Triage modal.
+- **Saved Investigation Searches:** Seeded and user-created quick queries (`/api/v1/searches`) with live log preview in the console.

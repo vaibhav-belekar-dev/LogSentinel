@@ -23,6 +23,21 @@ interface IncidentItem {
   updated_by?: string;
 }
 
+interface SavedSearchItem {
+  id: number;
+  name: string;
+  query: string;
+  platform: string;
+  created_by: string;
+}
+
+interface PreviewEvent {
+  timestamp?: string;
+  level?: string;
+  service?: string;
+  message?: string;
+}
+
 const TOKEN_KEY = "logsentinel_token";
 const USER_KEY = "logsentinel_user";
 
@@ -58,6 +73,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [triageEdits, setTriageEdits] = useState<Record<string, { status: string; note: string }>>({});
   const [triageMsg, setTriageMsg] = useState("");
+
+  // Saved Searches Modal State
+  const [showSearches, setShowSearches] = useState(false);
+  const [searches, setSearches] = useState<SavedSearchItem[]>([]);
+  const [searchName, setSearchName] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchPlatform, setSearchPlatform] = useState<"all" | "windows" | "linux">("all");
+  const [searchMsg, setSearchMsg] = useState("");
+  const [previewEvents, setPreviewEvents] = useState<PreviewEvent[]>([]);
+  const [activeSearchLabel, setActiveSearchLabel] = useState("");
 
   useEffect(() => {
     const origFetch = window.fetch.bind(window);
@@ -133,6 +158,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function loadSearches() {
+    setSearchMsg("");
+    const res = await fetch("/api/v1/searches");
+    if (res.ok) {
+      const data = await res.json();
+      setSearches((data.searches || []) as SavedSearchItem[]);
+    }
+  }
+
   function openAccountModal() {
     setPwMsg("");
     setUserMsg("");
@@ -145,6 +179,52 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   function openTriageModal() {
     setShowTriage(true);
     loadIncidents().catch(() => {});
+  }
+
+  function openSearchesModal() {
+    setShowSearches(true);
+    setPreviewEvents([]);
+    setActiveSearchLabel("");
+    loadSearches().catch(() => {});
+  }
+
+  async function runSavedSearch(item: SavedSearchItem) {
+    setActiveSearchLabel(`${item.name} (${item.query})`);
+    const params = new URLSearchParams({ q: item.query, size: "15" });
+    if (item.platform !== "all") {
+      params.set("platform", item.platform);
+    }
+    const res = await fetch(`/api/v1/events?${params.toString()}`);
+    if (res.ok) {
+      const data = await res.json();
+      setPreviewEvents((data.events || []) as PreviewEvent[]);
+    }
+  }
+
+  async function handleCreateSearch(e: FormEvent) {
+    e.preventDefault();
+    setSearchMsg("");
+    const res = await fetch("/api/v1/searches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: searchName, query: searchQuery, platform: searchPlatform }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSearchMsg(data.detail || "Failed to save search");
+      return;
+    }
+    setSearchName("");
+    setSearchQuery("");
+    setSearchMsg(`Saved "${data.search.name}".`);
+    await loadSearches();
+  }
+
+  async function handleDeleteSearch(id: number) {
+    const res = await fetch(`/api/v1/searches/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadSearches();
+    }
   }
 
   async function saveTriage(incidentKey: string) {
@@ -244,6 +324,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     localStorage.removeItem(USER_KEY);
     setShowAccount(false);
     setShowTriage(false);
+    setShowSearches(false);
     setUser(null);
   }
 
@@ -290,7 +371,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             {loading ? "Signing in..." : "Sign In"}
           </button>
           <div style={{ marginTop: "14px", fontSize: "11px", color: "#64748b", textAlign: "center" }}>
-            Roles: admin (full access) ? analyst (read-only rules/webhooks)
+            Roles: admin (full access) | analyst (read-only rules/webhooks)
           </div>
         </form>
       </div>
@@ -312,6 +393,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           >
             Triage
           </button>
+          <button
+            onClick={openSearchesModal}
+            style={{ background: "transparent", border: "none", color: "#38bdf8", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+          >
+            Searches
+          </button>
           {authRequired && user && (
             <>
               <button
@@ -331,12 +418,93 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {showSearches && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Saved Investigation Searches</div>
+              <button onClick={() => setShowSearches(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+            </div>
+
+            <form onSubmit={handleCreateSearch} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto auto", gap: "6px", marginBottom: "12px" }}>
+              <input
+                placeholder="Name (e.g. Sudo Abuse)"
+                value={searchName}
+                onChange={(e) => setSearchName(e.target.value)}
+                required
+                style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "12px" }}
+              />
+              <input
+                placeholder="Query (e.g. sudo)"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                required
+                style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "12px" }}
+              />
+              <select
+                value={searchPlatform}
+                onChange={(e) => setSearchPlatform(e.target.value as "all" | "windows" | "linux")}
+                style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 6px", color: "#f8fafc", fontSize: "12px" }}
+              >
+                <option value="all">all</option>
+                <option value="windows">windows</option>
+                <option value="linux">linux</option>
+              </select>
+              <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
+                Save
+              </button>
+            </form>
+            {searchMsg && <div style={{ fontSize: "12px", color: "#93c5fd", marginBottom: "10px" }}>{searchMsg}</div>}
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
+              {searches.map((s) => (
+                <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "8px 12px", fontSize: "12px" }}>
+                  <div>
+                    <strong style={{ color: "#f8fafc" }}>{s.name}</strong>{" "}
+                    <span style={{ color: "#38bdf8" }}>[{s.platform}]</span>{" "}
+                    <code style={{ color: "#94a3b8" }}>{s.query}</code>
+                  </div>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <button onClick={() => runSavedSearch(s)} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: "#e2e8f0", cursor: "pointer", padding: "4px 10px", fontSize: "11px" }}>
+                      Run
+                    </button>
+                    <button onClick={() => handleDeleteSearch(s.id)} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: "12px" }}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {activeSearchLabel && (
+              <div style={{ borderTop: "1px solid #1e293b", paddingTop: "12px" }}>
+                <div style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1", marginBottom: "8px" }}>
+                  Results for {activeSearchLabel} ({previewEvents.length} shown)
+                </div>
+                {previewEvents.length === 0 ? (
+                  <div style={{ fontSize: "12px", color: "#64748b" }}>No matching events found.</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "220px", overflowY: "auto" }}>
+                    {previewEvents.map((ev, i) => (
+                      <div key={i} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "6px 8px", fontSize: "11px", fontFamily: "monospace" }}>
+                        <span style={{ color: "#fbbf24" }}>[{ev.level || "INFO"}]</span>{" "}
+                        <span style={{ color: "#38bdf8" }}>{ev.service || "system"}</span>: {ev.message}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {showTriage && (
         <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
           <div style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>SOC Incident Triage</div>
-              <button onClick={() => setShowTriage(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "16px" }}>?</button>
+              <button onClick={() => setShowTriage(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
             </div>
             {triageMsg && <div style={{ fontSize: "12px", color: "#93c5fd", marginBottom: "10px" }}>{triageMsg}</div>}
             {incidents.length === 0 ? (
@@ -351,7 +519,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                         <div style={{ fontWeight: 600, fontSize: "13px", color: "#f8fafc" }}>{inc.title || key}</div>
                         <span style={{ fontSize: "11px", color: "#fbbf24" }}>
-                          {inc.severity || "HIGH"} {inc.mitre_id ? `? ${inc.mitre_id}` : ""}
+                          {inc.severity || "HIGH"} {inc.mitre_id ? `| ${inc.mitre_id}` : ""}
                         </span>
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "135px 1fr auto", gap: "8px", alignItems: "center" }}>
@@ -396,7 +564,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <div style={{ width: "100%", maxWidth: "460px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Account & Access ({user.username})</div>
-              <button onClick={() => setShowAccount(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "16px" }}>?</button>
+              <button onClick={() => setShowAccount(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
             </div>
 
             <form onSubmit={handleChangePassword} style={{ marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid #1e293b" }}>

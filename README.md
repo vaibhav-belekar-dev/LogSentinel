@@ -23,3 +23,8 @@ When `REQUIRE_DASHBOARD_AUTH=true` (enabled by default in `docker-compose.yml`),
 - **Admin** (`admin` / `admin123`): Full access (manage rules, webhooks, and alerts).
 - **Analyst** (`analyst` / `analyst123`): Read-only access to rules/webhooks, full log search & investigation.
 - Override defaults via `LOGSENTINEL_ADMIN_PASSWORD`, `LOGSENTINEL_ANALYST_PASSWORD`, and `LOGSENTINEL_JWT_SECRET`.
+
+## SOC Operations (v2.2.0)
+- **User Management:** Admins can add/remove `admin` and `analyst` accounts via **Account**; all users can update their password.
+- **Incident Triage:** Track correlated incidents as `open`, `investigating`, or `resolved` with analyst notes via **Triage**.
+- **Saved Searches:** Run, save, and manage Windows/Linux investigation queries via **Searches**.

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import httpx
 from pathlib import Path
 from backend.app.services.incident_store import get_triage_map, set_incident_triage
+from backend.app.services.saved_search_store import create_saved_search, delete_saved_search, list_saved_searches, seed_default_searches
 from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
@@ -26,6 +27,7 @@ from logsentinel.parsers import parse_line
 app = FastAPI(title="LogSentinel SIEM API", version="2.1.0")
 seed_default_rules()
 seed_default_users()
+seed_default_searches()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def _sev(lvl: str) -> str:
@@ -68,6 +70,33 @@ async def api_triage_incident(incident_id: str, payload: dict, user: dict = Depe
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"triage": triage}
+
+
+
+@app.get("/api/v1/searches")
+async def api_list_searches(_: dict = Depends(get_current_user)) -> dict:
+    return {"searches": list_saved_searches()}
+
+
+@app.post("/api/v1/searches")
+async def api_create_search(payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    try:
+        item = create_saved_search(
+            name=str(payload.get("name", "")),
+            query=str(payload.get("query", "")),
+            platform=str(payload.get("platform", "all")),
+            created_by=str(user.get("username", "analyst")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"search": item}
+
+
+@app.delete("/api/v1/searches/{search_id}")
+async def api_delete_search(search_id: int, _: dict = Depends(get_current_user)) -> dict:
+    if not delete_saved_search(search_id):
+        raise HTTPException(status_code=404, detail="Saved search not found")
+    return {"deleted": search_id}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:
