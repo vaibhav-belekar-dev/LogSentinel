@@ -38,3 +38,31 @@ async def dispatch_alert(url: str, title: str, severity: str, details: str = "")
     async with httpx.AsyncClient(timeout=4.0) as client:
         resp = await client.post(url, json={"content": msg, "text": msg, "severity": severity, "title": title})
         return resp.status_code
+
+_SEV_RANK = {"critical": 3, "high": 2, "medium": 1, "low": 0}
+_NOTIFIED_IDS: set[str] = set()
+
+async def notify_incidents(incidents: list[dict], sender=None) -> int:
+    hooks = list_webhooks()
+    if not hooks or not incidents:
+        return 0
+    send_fn = sender or dispatch_alert
+    sent = 0
+    for inc in incidents:
+        iid = inc.get("incident_id", "")
+        if not iid or iid in _NOTIFIED_IDS:
+            continue
+        inc_rank = _SEV_RANK.get(str(inc.get("severity", "low")).lower(), 0)
+        matched_any = False
+        for h in hooks:
+            min_rank = _SEV_RANK.get(str(h.get("min_severity", "high")).lower(), 2)
+            if inc_rank >= min_rank:
+                try:
+                    await send_fn(h["url"], inc["title"], inc["severity"], " -> ".join(inc.get("stages", [])))
+                    sent += 1
+                    matched_any = True
+                except Exception:
+                    pass
+        if matched_any:
+            _NOTIFIED_IDS.add(iid)
+    return sent

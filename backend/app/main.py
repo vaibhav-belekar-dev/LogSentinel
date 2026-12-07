@@ -13,7 +13,7 @@ from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
 from backend.app.services.ws_manager import ws_manager
 from backend.app.services.agent_store import verify_api_key
 from backend.app.services.rules_store import add_rule, delete_rule, list_rules, seed_default_rules
-from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks
+from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks, notify_incidents
 from backend.app.services.correlator import correlate_events
 from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
@@ -50,6 +50,7 @@ async def ingest_events(batch: IngestBatch, x_api_key: str | None = Header(defau
     enriched = [enrich_windows_event(ev) for ev in batch.events]
     n = await bulk_index_events(enriched)
     await ws_manager.broadcast_events([e.model_dump() for e in enriched])
+    await notify_incidents(correlate_events([e.model_dump() for e in enriched], custom_rules=list_rules()))
     return {"indexed": n}
 
 @app.post("/api/v1/logs/upload")
