@@ -17,3 +17,4 @@
 - **User Management & Password Change:** Admin user CRUD (`/api/v1/users`) and self-service password updates (`/api/v1/auth/password`) in SQLite + UI.
 - **SOC Incident Triage Workflow:** Persistent `open` / `investigating` / `resolved` status and analyst notes (`/api/v1/incidents/{id}/triage`) + Triage modal.
 - **Saved Investigation Searches:** Seeded and user-created quick queries (`/api/v1/searches`) with live log preview in the console.
+- **Hardened Installer (`install.py`):** Added interactive Admin/Analyst password setup with re-enter confirmation, auto-generation fallback, and random `LOGSENTINEL_JWT_SECRET` saved to `.env`.
