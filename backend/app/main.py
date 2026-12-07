@@ -12,7 +12,7 @@ import os
 from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
 from backend.app.services.ws_manager import ws_manager
 from backend.app.services.agent_store import verify_api_key
-from backend.app.services.rules_store import add_rule, delete_rule, list_rules
+from backend.app.services.rules_store import add_rule, delete_rule, list_rules, seed_default_rules
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks
 from backend.app.services.correlator import correlate_events
 from backend.app.services.evtx_parser import parse_evtx_bytes
@@ -21,7 +21,8 @@ from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_sum
 from logsentinel.detector import analyze_events
 from logsentinel.parsers import parse_line
 
-app = FastAPI(title="LogSentinel SIEM API", version="1.1.0")
+app = FastAPI(title="LogSentinel SIEM API", version="2.1.0")
+seed_default_rules()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def _sev(lvl: str) -> str:

@@ -33,3 +33,21 @@ def delete_rule(rule_id: str) -> bool:
     with _conn() as c:
         cur = c.execute("DELETE FROM custom_rules WHERE rule_id = ?", (rule_id,))
     return cur.rowcount > 0
+
+DEFAULT_RULES = [
+    ("RULE-WIN-PS", "Encoded PowerShell Execution", "critical", r"(?i)(?:-enc|-encodedcommand)\s+[A-Za-z0-9+/=]{12,}", 1),
+    ("RULE-WIN-CRED", "Credential Dumping Indicator (Mimikatz/LSASS)", "critical", r"(?i)(?:mimikatz|sekurlsa|lsass\.dmp)", 1),
+    ("RULE-LIN-REV", "Linux Interactive Reverse Shell", "critical", r"(?i)(?:bash\s+-i|/dev/tcp/|nc\s+-e\s+/bin/)", 1),
+    ("RULE-LIN-SUID", "SUID Privilege Escalation Attempt", "high", r"(?i)chmod\s+(?:\+s|4[0-7]{3})", 1),
+]
+
+def seed_default_rules() -> int:
+    with _conn() as c:
+        existing = c.execute("SELECT COUNT(*) FROM custom_rules").fetchone()[0]
+        if existing > 0:
+            return 0
+        c.executemany(
+            "INSERT INTO custom_rules (rule_id, title, severity, pattern, threshold) VALUES (?, ?, ?, ?, ?)",
+            DEFAULT_RULES,
+        )
+    return len(DEFAULT_RULES)
