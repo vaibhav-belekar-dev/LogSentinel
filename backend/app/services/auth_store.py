@@ -124,3 +124,58 @@ def authenticate_user(username: str, password: str) -> dict | None:
     if not row or not verify_password(password, row["password_hash"]):
         return None
     return {"username": row["username"], "role": row["role"]}
+
+
+def list_users() -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT username, role, created_at FROM users ORDER BY created_at ASC"
+        ).fetchall()
+    return [{"username": r["username"], "role": r["role"], "created_at": r["created_at"]} for r in rows]
+
+
+def create_user(username: str, password: str, role: str = "analyst") -> dict:
+    uname = username.strip()
+    if not uname or len(uname) < 2:
+        raise ValueError("Username must be at least 2 characters")
+    if len(password) < 6:
+        raise ValueError("Password must be at least 6 characters")
+    if role not in ("admin", "analyst"):
+        raise ValueError("Role must be 'admin' or 'analyst'")
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (uname,)).fetchone()
+        if exists:
+            raise ValueError(f"User '{uname}' already exists")
+        conn.execute(
+            "INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)",
+            (uname, hash_password(password), role, now),
+        )
+        conn.commit()
+    return {"username": uname, "role": role, "created_at": now}
+
+
+def delete_user(username: str) -> bool:
+    with _connect() as conn:
+        row = conn.execute("SELECT role FROM users WHERE username = ?", (username,)).fetchone()
+        if not row:
+            return False
+        if row["role"] == "admin":
+            admin_count = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0]
+            if admin_count <= 1:
+                raise ValueError("Cannot delete the last admin account")
+        conn.execute("DELETE FROM users WHERE username = ?", (username,))
+        conn.commit()
+    return True
+
+
+def change_password(username: str, new_password: str) -> bool:
+    if len(new_password) < 6:
+        raise ValueError("New password must be at least 6 characters")
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE username = ?",
+            (hash_password(new_password), username),
+        )
+        conn.commit()
+    return cur.rowcount > 0

@@ -5,6 +5,12 @@ interface UserInfo {
   role: string;
 }
 
+interface ManagedUser {
+  username: string;
+  role: string;
+  created_at: string;
+}
+
 const TOKEN_KEY = "logsentinel_token";
 const USER_KEY = "logsentinel_user";
 
@@ -23,6 +29,17 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Account & User Management Modal State
+  const [showAccount, setShowAccount] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [pwMsg, setPwMsg] = useState("");
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [newUsername, setNewUsername] = useState("");
+  const [newUserPw, setNewUserPw] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"analyst" | "admin">("analyst");
+  const [userMsg, setUserMsg] = useState("");
 
   useEffect(() => {
     const origFetch = window.fetch.bind(window);
@@ -72,6 +89,23 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       .finally(() => setChecking(false));
   }, []);
 
+  async function loadUsers() {
+    const res = await fetch("/api/v1/users");
+    if (res.ok) {
+      const data = await res.json();
+      setUsers(data.users || []);
+    }
+  }
+
+  function openAccountModal() {
+    setPwMsg("");
+    setUserMsg("");
+    setShowAccount(true);
+    if (user?.role === "admin") {
+      loadUsers().catch(() => {});
+    }
+  }
+
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setError("");
@@ -99,9 +133,58 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setPwMsg("");
+    const res = await fetch("/api/v1/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: curPw, new_password: newPw }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setPwMsg(data.detail || "Failed to update password");
+      return;
+    }
+    setCurPw("");
+    setNewPw("");
+    setPwMsg("Password updated.");
+  }
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault();
+    setUserMsg("");
+    const res = await fetch("/api/v1/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: newUsername, password: newUserPw, role: newUserRole }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setUserMsg(data.detail || "Failed to create user");
+      return;
+    }
+    setNewUsername("");
+    setNewUserPw("");
+    setUserMsg(`Created ${data.user.username} (${data.user.role}).`);
+    await loadUsers();
+  }
+
+  async function handleDeleteUser(uname: string) {
+    setUserMsg("");
+    const res = await fetch(`/api/v1/users/${encodeURIComponent(uname)}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setUserMsg(data.detail || "Failed to delete user");
+      return;
+    }
+    await loadUsers();
+  }
+
   function handleLogout() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    setShowAccount(false);
     setUser(null);
   }
 
@@ -158,16 +241,111 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {authRequired && user && (
-        <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "8px", background: "rgba(17,24,39,0.92)", border: "1px solid #334155", borderRadius: "999px", padding: "5px 12px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)" }}>
+        <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.94)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)" }}>
           <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
             {user.username} ({user.role})
           </span>
           <button
+            onClick={openAccountModal}
+            style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}
+          >
+            Account
+          </button>
+          <button
             onClick={handleLogout}
-            style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: "0 2px" }}
+            style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}
           >
             Sign Out
           </button>
+        </div>
+      )}
+
+      {showAccount && user && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "460px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Account & Access ({user.username})</div>
+              <button onClick={() => setShowAccount(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "16px" }}>?</button>
+            </div>
+
+            <form onSubmit={handleChangePassword} style={{ marginBottom: "20px", paddingBottom: "16px", borderBottom: "1px solid #1e293b" }}>
+              <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "10px", color: "#cbd5e1" }}>Change Password</div>
+              <input
+                type="password"
+                placeholder="Current password"
+                value={curPw}
+                onChange={(e) => setCurPw(e.target.value)}
+                required
+                style={{ width: "100%", boxSizing: "border-box", background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "8px 10px", color: "#f8fafc", marginBottom: "8px", fontSize: "13px" }}
+              />
+              <input
+                type="password"
+                placeholder="New password (min 6 chars)"
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                required
+                minLength={6}
+                style={{ width: "100%", boxSizing: "border-box", background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "8px 10px", color: "#f8fafc", marginBottom: "10px", fontSize: "13px" }}
+              />
+              <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "7px 14px", fontSize: "13px", cursor: "pointer", fontWeight: 600 }}>
+                Update Password
+              </button>
+              {pwMsg && <span style={{ marginLeft: "10px", fontSize: "12px", color: "#93c5fd" }}>{pwMsg}</span>}
+            </form>
+
+            {user.role === "admin" && (
+              <div>
+                <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: "10px", color: "#cbd5e1" }}>Manage Users (Admin)</div>
+                <form onSubmit={handleCreateUser} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto auto", gap: "6px", marginBottom: "12px" }}>
+                  <input
+                    placeholder="Username"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    required
+                    style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 8px", color: "#f8fafc", fontSize: "12px" }}
+                  />
+                  <input
+                    type="password"
+                    placeholder="Password"
+                    value={newUserPw}
+                    onChange={(e) => setNewUserPw(e.target.value)}
+                    required
+                    minLength={6}
+                    style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 8px", color: "#f8fafc", fontSize: "12px" }}
+                  />
+                  <select
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as "analyst" | "admin")}
+                    style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 6px", color: "#f8fafc", fontSize: "12px" }}
+                  >
+                    <option value="analyst">analyst</option>
+                    <option value="admin">admin</option>
+                  </select>
+                  <button type="submit" style={{ background: "#10b981", color: "#052e16", border: "none", borderRadius: "6px", padding: "7px 10px", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}>
+                    Add
+                  </button>
+                </form>
+                {userMsg && <div style={{ fontSize: "12px", color: "#93c5fd", marginBottom: "8px" }}>{userMsg}</div>}
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {users.map((u) => (
+                    <div key={u.username} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "7px 10px", fontSize: "12px" }}>
+                      <span>
+                        <strong>{u.username}</strong> <span style={{ color: "#94a3b8" }}>({u.role})</span>
+                      </span>
+                      {u.username !== user.username && (
+                        <button
+                          onClick={() => handleDeleteUser(u.username)}
+                          style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: "12px" }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {children}

@@ -39,3 +39,49 @@ def test_login_and_rbac(monkeypatch, tmp_path):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert r_ok.status_code == 200
+
+
+def test_user_management_and_password_change(monkeypatch, tmp_path):
+    monkeypatch.setenv("META_DB_PATH", str(tmp_path / "users_test.db"))
+    monkeypatch.setenv("REQUIRE_DASHBOARD_AUTH", "true")
+    seed_default_users()
+
+    client = TestClient(app)
+    admin_token = client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    analyst_token = client.post("/api/v1/auth/login", json={"username": "analyst", "password": "analyst123"}).json()["access_token"]
+
+    # Analyst cannot access /api/v1/users
+    assert client.get("/api/v1/users", headers={"Authorization": f"Bearer {analyst_token}"}).status_code == 403
+
+    # Admin creates new analyst user
+    r_create = client.post(
+        "/api/v1/users",
+        json={"username": "soc_tier1", "password": "secret123", "role": "analyst"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert r_create.status_code == 200
+    assert r_create.json()["user"]["username"] == "soc_tier1"
+
+    # Duplicate fails
+    r_dup = client.post(
+        "/api/v1/users",
+        json={"username": "soc_tier1", "password": "secret123", "role": "analyst"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert r_dup.status_code == 400
+
+    # New user logs in and changes password
+    soc_token = client.post("/api/v1/auth/login", json={"username": "soc_tier1", "password": "secret123"}).json()["access_token"]
+    r_pw = client.post(
+        "/api/v1/auth/password",
+        json={"current_password": "secret123", "new_password": "newpass456"},
+        headers={"Authorization": f"Bearer {soc_token}"},
+    )
+    assert r_pw.status_code == 200
+
+    assert client.post("/api/v1/auth/login", json={"username": "soc_tier1", "password": "secret123"}).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"username": "soc_tier1", "password": "newpass456"}).status_code == 200
+
+    # Admin deletes user, cannot delete self
+    assert client.delete("/api/v1/users/soc_tier1", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 200
+    assert client.delete("/api/v1/users/admin", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 400

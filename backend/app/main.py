@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import httpx
 from pathlib import Path
-from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users
+from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -67,6 +67,50 @@ async def login(payload: dict) -> dict:
 @app.get("/api/v1/auth/me")
 async def auth_me(user: dict = Depends(get_current_user)) -> dict:
     return user
+
+@app.post("/api/v1/auth/password")
+async def auth_change_password(payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    current_pw = str(payload.get("current_password", ""))
+    new_pw = str(payload.get("new_password", ""))
+    if not authenticate_user(user["username"], current_pw):
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+    try:
+        change_password(user["username"], new_pw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "password_updated"}
+
+
+@app.get("/api/v1/users")
+async def api_list_users(_: dict = Depends(require_admin)) -> dict:
+    return {"users": list_users()}
+
+
+@app.post("/api/v1/users")
+async def api_create_user(payload: dict, _: dict = Depends(require_admin)) -> dict:
+    try:
+        created = create_user(
+            str(payload.get("username", "")),
+            str(payload.get("password", "")),
+            str(payload.get("role", "analyst")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"user": created}
+
+
+@app.delete("/api/v1/users/{username}")
+async def api_delete_user(username: str, admin: dict = Depends(require_admin)) -> dict:
+    if username == admin.get("username"):
+        raise HTTPException(status_code=400, detail="Cannot delete your own active account")
+    try:
+        deleted = delete_user(username)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"deleted": username}
+
 
 @app.get("/api/v1/config")
 async def get_config() -> dict:
