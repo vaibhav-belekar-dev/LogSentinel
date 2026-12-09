@@ -16,7 +16,7 @@ import os
 from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
 from backend.app.services.ws_manager import ws_manager
 from backend.app.services.agent_store import verify_api_key
-from backend.app.services.rules_store import add_rule, delete_rule, list_rules, seed_default_rules
+from backend.app.services.rules_store import test_rule_pattern,  toggle_rule,  add_rule, delete_rule, list_rules, seed_default_rules
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks, notify_incidents
 from backend.app.services.correlator import correlate_events
 from backend.app.services.evtx_parser import parse_evtx_bytes
@@ -136,6 +136,28 @@ async def api_soc_report(
             headers={"Content-Disposition": "attachment; filename=logsentinel-soc-report.md"},
         )
     return report
+
+
+
+@app.post("/api/v1/rules/test")
+async def api_test_rule(payload: dict, _: dict = Depends(get_current_user)) -> dict:
+    pattern = str(payload.get("pattern", ""))
+    lines = payload.get("sample_lines") or []
+    if isinstance(lines, str):
+        lines = lines.splitlines()
+    try:
+        return test_rule_pattern(pattern, [str(x) for x in lines])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.patch("/api/v1/rules/{rule_id}/toggle")
+async def api_toggle_rule(rule_id: str, payload: dict, _: dict = Depends(require_admin)) -> dict:
+    enabled = bool(payload.get("enabled", True))
+    updated = toggle_rule(rule_id, enabled)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    return {"rule": updated}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:

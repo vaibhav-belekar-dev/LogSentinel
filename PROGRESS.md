@@ -18,3 +18,8 @@
 - **SOC Incident Triage Workflow:** Persistent `open` / `investigating` / `resolved` status and analyst notes (`/api/v1/incidents/{id}/triage`) + Triage modal.
 - **Saved Investigation Searches:** Seeded and user-created quick queries (`/api/v1/searches`) with live log preview in the console.
 - **Hardened Installer (`install.py`):** Added interactive Admin/Analyst password setup with re-enter confirmation, auto-generation fallback, and random `LOGSENTINEL_JWT_SECRET` saved to `.env`.
+
+## v2.3.0 (Current)
+- **Live Agent Health & Heartbeat Monitor:** `POST /api/v1/agents/heartbeat`, automatic `online`/`offline` status enrichment in `/api/v1/agents`, and **Agents** modal.
+- **SOC Summary Report Export:** `GET /api/v1/reports/summary` (JSON & downloadable Markdown shift report) + **Report** button.
+- **Detection Rule Tester & Enable/Disable Toggle:** `POST /api/v1/rules/test` regex tester, `PATCH /api/v1/rules/{rule_id}/toggle` pause/resume, and **Rules** modal.

@@ -16,3 +16,39 @@ def test_seed_default_rules(tmp_path, monkeypatch):
     assert seed_default_rules() == 4
     assert len(list_rules()) == 4
     assert seed_default_rules() == 0
+
+
+def test_rule_tester_and_toggle():
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    from backend.app.services.rules_store import list_rules
+
+    client = TestClient(app)
+
+    r_bad = client.post("/api/v1/rules/test", json={"pattern": "[invalid", "sample_lines": ["test"]})
+    assert r_bad.status_code == 400
+
+    r_ok = client.post(
+        "/api/v1/rules/test",
+        json={
+            "pattern": r"Failed password.*root",
+            "sample_lines": [
+                "sshd[1]: Failed password for invalid user root from 1.2.3.4",
+                "systemd[1]: Started Daily apt download",
+            ],
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["matched_count"] == 1
+
+    rules = list_rules()
+    assert len(rules) >= 1
+    rid = rules[0].get("rule_id") or rules[0].get("id")
+
+    r_off = client.patch(f"/api/v1/rules/{rid}/toggle", json={"enabled": False})
+    assert r_off.status_code == 200
+    assert r_off.json()["rule"]["enabled"] is False
+
+    r_on = client.patch(f"/api/v1/rules/{rid}/toggle", json={"enabled": True})
+    assert r_on.status_code == 200
+    assert r_on.json()["rule"]["enabled"] is True

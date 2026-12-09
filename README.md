@@ -28,3 +28,8 @@ When `REQUIRE_DASHBOARD_AUTH=true` (enabled by default in `docker-compose.yml`),
 - **User Management:** Admins can add/remove `admin` and `analyst` accounts via **Account**; all users can update their password.
 - **Incident Triage:** Track correlated incidents as `open`, `investigating`, or `resolved` with analyst notes via **Triage**.
 - **Saved Searches:** Run, save, and manage Windows/Linux investigation queries via **Searches**.
+
+## Monitoring & Reporting (v2.3.0)
+- **Agents Health:** Track Windows & Linux collectors (`online` / `offline`, `last_seen`) via **Agents**.
+- **SOC Shift Reports:** Export a Markdown or JSON summary via **Report** or `GET /api/v1/reports/summary`.
+- **Rule Tester & Toggle:** Validate regex patterns against sample logs and pause/resume rules via **Rules**.

@@ -51,3 +51,52 @@ def seed_default_rules() -> int:
             DEFAULT_RULES,
         )
     return len(DEFAULT_RULES)
+
+
+def toggle_rule(rule_id: str, enabled: bool) -> dict | None:
+    import os
+    import sqlite3
+    db = globals().get("DB_PATH") or os.getenv("META_DB_PATH", "logsentinel_meta.db")
+    with sqlite3.connect(db) as conn:
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("ALTER TABLE custom_rules ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+        except Exception:
+            pass
+        cur = conn.execute(
+            "UPDATE custom_rules SET enabled = ? WHERE rule_id = ?",
+            (1 if enabled else 0, rule_id),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return None
+        row = conn.execute("SELECT * FROM custom_rules WHERE rule_id = ?", (rule_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["enabled"] = bool(d.get("enabled", 1))
+        return d
+
+
+def test_rule_pattern(pattern: str, sample_lines: list[str]) -> dict:
+    import re
+    if not pattern.strip():
+        raise ValueError("Pattern cannot be empty")
+    try:
+        rx = re.compile(pattern, re.IGNORECASE)
+    except re.error as exc:
+        raise ValueError(f"Invalid regex: {exc}") from exc
+    matches = [line for line in sample_lines if rx.search(line)]
+    return {"matched_count": len(matches), "total_tested": len(sample_lines), "matches": matches}
+
+
+_orig_list_rules = list_rules
+
+
+def list_rules() -> list[dict]:
+    out = []
+    for r in _orig_list_rules():
+        d = dict(r)
+        d["enabled"] = bool(d.get("enabled", 1))
+        out.append(d)
+    return out

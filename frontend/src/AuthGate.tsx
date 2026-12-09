@@ -41,6 +41,16 @@ interface AgentItem {
   last_seen?: string;
 }
 
+interface RuleItem {
+  rule_id?: string;
+  id?: string;
+  name?: string;
+  pattern?: string;
+  severity?: string;
+  platform?: string;
+  enabled?: boolean;
+}
+
 interface PreviewEvent {
   timestamp?: string;
   level?: string;
@@ -87,6 +97,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   // Agents Health Modal State
   const [showAgents, setShowAgents] = useState(false);
   const [agents, setAgents] = useState<AgentItem[]>([]);
+
+  // Rules & Regex Tester Modal State
+  const [showRules, setShowRules] = useState(false);
+  const [rulesList, setRulesList] = useState<RuleItem[]>([]);
+  const [testPattern, setTestPattern] = useState("Failed password.*root");
+  const [testSamples, setTestSamples] = useState("sshd[101]: Failed password for invalid user root from 185.220.101.5\nsystemd[1]: Started session");
+  const [testResult, setTestResult] = useState("");
 
   // Saved Searches Modal State
   const [showSearches, setShowSearches] = useState(false);
@@ -221,6 +238,47 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function loadRules() {
+    const res = await fetch("/api/v1/rules");
+    if (res.ok) {
+      const data = await res.json();
+      setRulesList((data.rules || []) as RuleItem[]);
+    }
+  }
+
+  function openRulesModal() {
+    setTestResult("");
+    setShowRules(true);
+    loadRules().catch(() => {});
+  }
+
+  async function handleTestPattern(e: FormEvent) {
+    e.preventDefault();
+    setTestResult("");
+    const res = await fetch("/api/v1/rules/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pattern: testPattern, sample_lines: testSamples }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setTestResult(data.detail || "Invalid pattern");
+      return;
+    }
+    setTestResult(`Matched ${data.matched_count} of ${data.total_tested} lines.`);
+  }
+
+  async function handleToggleRule(ruleId: string, nextEnabled: boolean) {
+    const res = await fetch(`/api/v1/rules/${encodeURIComponent(ruleId)}/toggle`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: nextEnabled }),
+    });
+    if (res.ok) {
+      await loadRules();
+    }
   }
 
   function openSearchesModal() {
@@ -368,6 +426,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setShowTriage(false);
     setShowSearches(false);
     setShowAgents(false);
+    setShowRules(false);
     setUser(null);
   }
 
@@ -449,6 +508,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             Searches
           </button>
           <button
+            onClick={openRulesModal}
+            style={{ background: "transparent", border: "none", color: "#f472b6", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+          >
+            Rules
+          </button>
+          <button
             onClick={() => { downloadReport().catch(() => {}); }}
             style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
           >
@@ -506,6 +571,65 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showRules && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "660px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Detection Rules & Regex Tester</div>
+              <button onClick={() => setShowRules(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+            </div>
+
+            <form onSubmit={handleTestPattern} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "12px", marginBottom: "16px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1", marginBottom: "8px" }}>Test Regex Before Saving</div>
+              <input
+                value={testPattern}
+                onChange={(e) => setTestPattern(e.target.value)}
+                placeholder="Regex pattern..."
+                required
+                style={{ width: "100%", boxSizing: "border-box", background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "12px", marginBottom: "8px", fontFamily: "monospace" }}
+              />
+              <textarea
+                rows={3}
+                value={testSamples}
+                onChange={(e) => setTestSamples(e.target.value)}
+                placeholder="Paste sample log lines (one per line)..."
+                style={{ width: "100%", boxSizing: "border-box", background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "11px", marginBottom: "8px", fontFamily: "monospace" }}
+              />
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
+                  Test Regex
+                </button>
+                {testResult && <span style={{ fontSize: "12px", color: "#93c5fd" }}>{testResult}</span>}
+              </div>
+            </form>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {rulesList.map((r, i) => {
+                const rid = String(r.rule_id || r.id || i);
+                const enabled = r.enabled !== false;
+                return (
+                  <div key={rid} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "9px 12px", fontSize: "12px", opacity: enabled ? 1 : 0.6 }}>
+                    <div>
+                      <strong style={{ color: "#f8fafc" }}>{r.name || rid}</strong>{" "}
+                      <span style={{ color: "#fbbf24" }}>[{r.severity || "HIGH"}]</span>{" "}
+                      <code style={{ color: "#94a3b8" }}>{r.pattern}</code>
+                    </div>
+                    {(!authRequired || user?.role === "admin") && (
+                      <button
+                        onClick={() => handleToggleRule(rid, !enabled)}
+                        style={{ background: enabled ? "rgba(16,185,129,0.15)" : "rgba(100,116,139,0.2)", border: "1px solid #334155", borderRadius: "999px", color: enabled ? "#34d399" : "#94a3b8", cursor: "pointer", padding: "3px 10px", fontSize: "11px", fontWeight: 600 }}
+                      >
+                        {enabled ? "Active" : "Paused"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
