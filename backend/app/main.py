@@ -3,9 +3,10 @@ import httpx
 from pathlib import Path
 from backend.app.services.incident_store import get_triage_map, set_incident_triage
 from backend.app.services.saved_search_store import create_saved_search, delete_saved_search, list_saved_searches, seed_default_searches
+from backend.app.services.report_builder import build_soc_report
 from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import PlainTextResponse,  FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
@@ -108,6 +109,33 @@ async def api_agent_heartbeat(payload: dict) -> dict:
     platform = str(payload.get("platform", "linux")).strip().lower()
     agent = update_agent_heartbeat(host=host, platform=platform)
     return {"status": "ok", "agent": agent}
+
+
+
+@app.get("/api/v1/reports/summary")
+async def api_soc_report(
+    platform: str = "all",
+    format: str = "json",
+    _: dict = Depends(get_current_user),
+):
+    try:
+        summary = await analytics_summary(platform=platform)
+    except Exception:
+        summary = {"total": 0}
+    try:
+        inc_res = await get_incidents(platform=platform)
+        incidents = inc_res.get("incidents", [])
+    except Exception:
+        incidents = []
+    agents = [enrich_agent_status(a) for a in list_agents()]
+    report = build_soc_report(summary=summary, incidents=incidents, agents=agents, platform=platform)
+    if format.lower() == "markdown":
+        return PlainTextResponse(
+            report["markdown"],
+            media_type="text/markdown",
+            headers={"Content-Disposition": "attachment; filename=logsentinel-soc-report.md"},
+        )
+    return report
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:

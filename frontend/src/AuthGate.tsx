@@ -208,6 +208,21 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     loadAgents().catch(() => {});
   }
 
+  async function downloadReport() {
+    const res = await fetch("/api/v1/reports/summary?platform=all&format=markdown");
+    if (!res.ok) return;
+    const text = await res.text();
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "logsentinel-soc-report.md";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function openSearchesModal() {
     setShowSearches(true);
     setPreviewEvents([]);
@@ -432,6 +447,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             style={{ background: "transparent", border: "none", color: "#38bdf8", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
           >
             Searches
+          </button>
+          <button
+            onClick={() => { downloadReport().catch(() => {}); }}
+            style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+          >
+            Report
           </button>
           {authRequired && user && (
             <>
