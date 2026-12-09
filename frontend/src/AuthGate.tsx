@@ -31,6 +31,16 @@ interface SavedSearchItem {
   created_by: string;
 }
 
+interface AgentItem {
+  agent_id?: string;
+  hostname?: string;
+  host?: string;
+  platform?: string;
+  status?: string;
+  seconds_since_seen?: number | null;
+  last_seen?: string;
+}
+
 interface PreviewEvent {
   timestamp?: string;
   level?: string;
@@ -73,6 +83,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [incidents, setIncidents] = useState<IncidentItem[]>([]);
   const [triageEdits, setTriageEdits] = useState<Record<string, { status: string; note: string }>>({});
   const [triageMsg, setTriageMsg] = useState("");
+
+  // Agents Health Modal State
+  const [showAgents, setShowAgents] = useState(false);
+  const [agents, setAgents] = useState<AgentItem[]>([]);
 
   // Saved Searches Modal State
   const [showSearches, setShowSearches] = useState(false);
@@ -179,6 +193,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   function openTriageModal() {
     setShowTriage(true);
     loadIncidents().catch(() => {});
+  }
+
+  async function loadAgents() {
+    const res = await fetch("/api/v1/agents");
+    if (res.ok) {
+      const data = await res.json();
+      setAgents((data.agents || []) as AgentItem[]);
+    }
+  }
+
+  function openAgentsModal() {
+    setShowAgents(true);
+    loadAgents().catch(() => {});
   }
 
   function openSearchesModal() {
@@ -325,6 +352,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setShowAccount(false);
     setShowTriage(false);
     setShowSearches(false);
+    setShowAgents(false);
     setUser(null);
   }
 
@@ -394,6 +422,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             Triage
           </button>
           <button
+            onClick={openAgentsModal}
+            style={{ background: "transparent", border: "none", color: "#34d399", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+          >
+            Agents
+          </button>
+          <button
             onClick={openSearchesModal}
             style={{ background: "transparent", border: "none", color: "#38bdf8", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
           >
@@ -415,6 +449,43 @@ export default function AuthGate({ children }: { children: ReactNode }) {
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {showAgents && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "560px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Connected Agents</div>
+              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                <button onClick={() => loadAgents()} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: "#cbd5e1", cursor: "pointer", padding: "4px 10px", fontSize: "11px" }}>Refresh</button>
+                <button onClick={() => setShowAgents(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+              </div>
+            </div>
+            {agents.length === 0 ? (
+              <div style={{ fontSize: "13px", color: "#94a3b8", padding: "10px 0" }}>No collectors registered yet.</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {agents.map((a, i) => {
+                  const isOnline = a.status === "online";
+                  return (
+                    <div key={a.agent_id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", fontSize: "12px" }}>
+                      <div>
+                        <strong style={{ color: "#f8fafc" }}>{a.hostname || a.host || "unknown"}</strong>{" "}
+                        <span style={{ color: "#38bdf8" }}>[{a.platform || "linux"}]</span>
+                        {a.seconds_since_seen != null && (
+                          <span style={{ color: "#64748b", marginLeft: "8px" }}>{a.seconds_since_seen}s ago</span>
+                        )}
+                      </div>
+                      <span style={{ padding: "2px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: 600, background: isOnline ? "rgba(16,185,129,0.15)" : "rgba(100,116,139,0.2)", color: isOnline ? "#34d399" : "#94a3b8" }}>
+                        {a.status || "offline"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

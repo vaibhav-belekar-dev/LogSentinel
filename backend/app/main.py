@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
 from pydantic import BaseModel
-from backend.app.services.agent_store import list_agents, register_agent
+from backend.app.services.agent_store import enrich_agent_status, update_agent_heartbeat,  list_agents, register_agent
 import os
 from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
 from backend.app.services.ws_manager import ws_manager
@@ -97,6 +97,17 @@ async def api_delete_search(search_id: int, _: dict = Depends(get_current_user))
     if not delete_saved_search(search_id):
         raise HTTPException(status_code=404, detail="Saved search not found")
     return {"deleted": search_id}
+
+
+
+@app.post("/api/v1/agents/heartbeat")
+async def api_agent_heartbeat(payload: dict) -> dict:
+    host = str(payload.get("host") or payload.get("hostname") or "").strip()
+    if not host:
+        raise HTTPException(status_code=400, detail="host is required")
+    platform = str(payload.get("platform", "linux")).strip().lower()
+    agent = update_agent_heartbeat(host=host, platform=platform)
+    return {"status": "ok", "agent": agent}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:

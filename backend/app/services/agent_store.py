@@ -37,3 +37,74 @@ def verify_api_key(api_key: str) -> dict | None:
     with _conn() as c:
         row = c.execute("SELECT agent_id, hostname, platform FROM agents WHERE api_key = ?", (api_key,)).fetchone()
     return dict(row) if row else None
+
+
+def enrich_agent_status(agent: dict, offline_after_seconds: int = 120) -> dict:
+    from datetime import datetime, timezone
+    ts_str = agent.get("last_seen") or agent.get("updated_at") or agent.get("registered_at") or ""
+    status = "offline"
+    seconds_ago = None
+    if ts_str:
+        try:
+            dt = datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            delta = (datetime.now(timezone.utc) - dt).total_seconds()
+            seconds_ago = max(0, int(delta))
+            if delta <= offline_after_seconds:
+                status = "online"
+        except Exception:
+            pass
+    enriched = dict(agent)
+    enriched["status"] = status
+    enriched["seconds_since_seen"] = seconds_ago
+    return enriched
+
+
+def update_agent_heartbeat(host: str, platform: str = "linux") -> dict:
+    from datetime import datetime, timezone
+    import os
+    import sqlite3
+    import uuid
+
+    now = datetime.now(timezone.utc).isoformat()
+    agents = _orig_list_agents()
+    matched = next((a for a in agents if a.get("host") == host or a.get("hostname") == host), None)
+
+    db = globals().get("DB_PATH") or os.getenv("META_DB_PATH", "logsentinel_meta.db")
+    with sqlite3.connect(db) as conn:
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(agents)").fetchall()]
+        if matched and "agent_id" in matched:
+            if "last_seen" in cols:
+                conn.execute("UPDATE agents SET last_seen = ? WHERE agent_id = ?", (now, matched["agent_id"]))
+                conn.commit()
+            matched["last_seen"] = now
+            return enrich_agent_status(matched)
+
+        row_data = {}
+        for col in cols:
+            if col == "agent_id":
+                row_data[col] = f"agt-{uuid.uuid4().hex[:10]}"
+            elif col in ("host", "hostname"):
+                row_data[col] = host
+            elif col == "platform":
+                row_data[col] = platform
+            elif col in ("last_seen", "registered_at", "created_at", "updated_at"):
+                row_data[col] = now
+            elif col == "api_key":
+                row_data[col] = ""
+        if row_data:
+            placeholders = ", ".join(["?"] * len(row_data))
+            col_names = ", ".join(row_data.keys())
+            conn.execute(f"INSERT INTO agents ({col_names}) VALUES ({placeholders})", list(row_data.values()))
+            conn.commit()
+            return enrich_agent_status(row_data)
+
+    return enrich_agent_status({"host": host, "platform": platform, "last_seen": now})
+
+
+_orig_list_agents = list_agents
+
+
+def list_agents() -> list[dict]:
+    return [enrich_agent_status(a) for a in _orig_list_agents()]
