@@ -27,3 +27,14 @@ def test_agent_heartbeat_endpoint():
     r_list = client.get("/api/v1/agents")
     assert r_list.status_code == 200
     assert any(a["status"] == "online" for a in r_list.json()["agents"])
+
+
+def test_collector_send_heartbeat_exists():
+    import importlib.util
+    from pathlib import Path
+
+    for rel in ("collectors/windows/agent.py", "collectors/linux/agent.py"):
+        spec = importlib.util.spec_from_file_location("col_mod", Path(rel))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        assert callable(mod.send_heartbeat)

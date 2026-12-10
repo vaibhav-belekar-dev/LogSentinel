@@ -1,3 +1,4 @@
+import socket
 import argparse, json, socket, subprocess, time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,26 @@ def to_normalized(ev: dict, log_name: str, host: str, agent_id: str) -> dict:
         "message": str(ev.get("Message") or "").splitlines()[0][:240], "raw_event": ev,
     }
 
+def send_heartbeat(server_url: str, hostname: str, platform_name: str, api_key: str = "") -> bool:
+    import json as _json
+    import urllib.request as _req
+    url = f"{server_url.rstrip('/')}/api/v1/agents/heartbeat"
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["X-API-Key"] = api_key
+    req = _req.Request(
+        url,
+        data=_json.dumps({"host": hostname, "platform": platform_name}).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with _req.urlopen(req, timeout=5) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="LogSentinel Windows Collector Agent")
     p.add_argument("--server", default="http://127.0.0.1:8080")
@@ -56,6 +77,7 @@ def main() -> None:
             print(f"Buffered {len(buffer)} events (server unreachable: {exc})")
         if args.interval <= 0:
             break
+        send_heartbeat(server_url=args.server if hasattr(args, "server") else "http://127.0.0.1:8080", hostname=socket.gethostname(), platform_name="windows", api_key=getattr(args, "api_key", "") or "")
         time.sleep(args.interval)
 
 if __name__ == "__main__":
