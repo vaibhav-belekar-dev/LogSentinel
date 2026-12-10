@@ -4,6 +4,7 @@ from pathlib import Path
 from backend.app.services.incident_store import get_triage_map, set_incident_triage
 from backend.app.services.saved_search_store import create_saved_search, delete_saved_search, list_saved_searches, seed_default_searches
 from backend.app.services.report_builder import build_soc_report
+from backend.app.services.audit_store import list_audit_logs, record_audit
 from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import PlainTextResponse,  FileResponse
@@ -70,6 +71,7 @@ async def api_triage_incident(incident_id: str, payload: dict, user: dict = Depe
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(str(user.get("username", "analyst")), "incident_triaged", incident_id, f"status={triage['status']}")
     return {"triage": triage}
 
 
@@ -152,12 +154,19 @@ async def api_test_rule(payload: dict, _: dict = Depends(get_current_user)) -> d
 
 
 @app.patch("/api/v1/rules/{rule_id}/toggle")
-async def api_toggle_rule(rule_id: str, payload: dict, _: dict = Depends(require_admin)) -> dict:
+async def api_toggle_rule(rule_id: str, payload: dict, admin: dict = Depends(require_admin)) -> dict:
     enabled = bool(payload.get("enabled", True))
     updated = toggle_rule(rule_id, enabled)
     if not updated:
         raise HTTPException(status_code=404, detail="Rule not found")
+    record_audit(admin["username"], "rule_toggled", rule_id, f"enabled={enabled}")
     return {"rule": updated}
+
+
+
+@app.get("/api/v1/audit")
+async def api_list_audit(limit: int = 100, _: dict = Depends(require_admin)) -> dict:
+    return {"logs": list_audit_logs(limit=limit)}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:
@@ -167,6 +176,7 @@ async def login(payload: dict) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Invalid username or password")
     token = create_access_token(user["username"], user["role"])
+    record_audit(user["username"], "login", "session", f"role={user['role']}")
     return {"access_token": token, "token_type": "bearer", "user": user}
 
 
@@ -184,6 +194,7 @@ async def auth_change_password(payload: dict, user: dict = Depends(get_current_u
         change_password(user["username"], new_pw)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(user["username"], "password_changed", user["username"])
     return {"status": "password_updated"}
 
 
@@ -193,7 +204,7 @@ async def api_list_users(_: dict = Depends(require_admin)) -> dict:
 
 
 @app.post("/api/v1/users")
-async def api_create_user(payload: dict, _: dict = Depends(require_admin)) -> dict:
+async def api_create_user(payload: dict, admin: dict = Depends(require_admin)) -> dict:
     try:
         created = create_user(
             str(payload.get("username", "")),
@@ -202,6 +213,7 @@ async def api_create_user(payload: dict, _: dict = Depends(require_admin)) -> di
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(admin["username"], "user_created", created["username"], f"role={created['role']}")
     return {"user": created}
 
 
@@ -215,6 +227,7 @@ async def api_delete_user(username: str, admin: dict = Depends(require_admin)) -
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not deleted:
         raise HTTPException(status_code=404, detail="User not found")
+    record_audit(admin["username"], "user_deleted", username)
     return {"deleted": username}
 
 

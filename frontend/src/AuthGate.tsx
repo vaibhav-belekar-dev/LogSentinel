@@ -51,6 +51,15 @@ interface RuleItem {
   enabled?: boolean;
 }
 
+interface AuditItem {
+  id: number;
+  actor: string;
+  action: string;
+  target: string;
+  details: string;
+  created_at: string;
+}
+
 interface PreviewEvent {
   timestamp?: string;
   level?: string;
@@ -104,6 +113,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [testPattern, setTestPattern] = useState("Failed password.*root");
   const [testSamples, setTestSamples] = useState("sshd[101]: Failed password for invalid user root from 185.220.101.5\nsystemd[1]: Started session");
   const [testResult, setTestResult] = useState("");
+
+  // Audit Log Modal State
+  const [showAudit, setShowAudit] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
 
   // Saved Searches Modal State
   const [showSearches, setShowSearches] = useState(false);
@@ -281,6 +294,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function loadAudit() {
+    const res = await fetch("/api/v1/audit?limit=100");
+    if (res.ok) {
+      const data = await res.json();
+      setAuditLogs((data.logs || []) as AuditItem[]);
+    }
+  }
+
+  function openAuditModal() {
+    setShowAudit(true);
+    loadAudit().catch(() => {});
+  }
+
   function openSearchesModal() {
     setShowSearches(true);
     setPreviewEvents([]);
@@ -427,6 +453,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setShowSearches(false);
     setShowAgents(false);
     setShowRules(false);
+    setShowAudit(false);
     setUser(null);
   }
 
@@ -521,6 +548,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </button>
           {authRequired && user && (
             <>
+              {user.role === "admin" && (
+                <button
+                  onClick={openAuditModal}
+                  style={{ background: "transparent", border: "none", color: "#fb923c", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+                >
+                  Audit
+                </button>
+              )}
               <button
                 onClick={openAccountModal}
                 style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}
@@ -630,6 +665,40 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {showAudit && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "680px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>SOC Audit Trail</div>
+              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                <button onClick={() => loadAudit()} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: "#cbd5e1", cursor: "pointer", padding: "4px 10px", fontSize: "11px" }}>Refresh</button>
+                <button onClick={() => setShowAudit(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+              </div>
+            </div>
+            {auditLogs.length === 0 ? (
+              <div style={{ fontSize: "13px", color: "#94a3b8", padding: "10px 0" }}>No audit events recorded yet.</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {auditLogs.map((log) => (
+                  <div key={log.id} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "8px 10px", fontSize: "12px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "2px" }}>
+                      <span>
+                        <strong style={{ color: "#fb923c" }}>{log.action}</strong>{" "}
+                        <span style={{ color: "#94a3b8" }}>by</span>{" "}
+                        <strong style={{ color: "#f8fafc" }}>{log.actor}</strong>{" "}
+                        {log.target && <code style={{ color: "#38bdf8" }}>({log.target})</code>}
+                      </span>
+                      <span style={{ fontSize: "11px", color: "#64748b" }}>{log.created_at.slice(0, 19).replace("T", " ")}</span>
+                    </div>
+                    {log.details && <div style={{ fontSize: "11px", color: "#94a3b8" }}>{log.details}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
