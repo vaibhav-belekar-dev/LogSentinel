@@ -38,3 +38,7 @@ When `REQUIRE_DASHBOARD_AUTH=true` (enabled by default in `docker-compose.yml`),
 - **Audit Log:** Track logins, user changes, rule toggles, and incident triage via **Audit** (Admin-only).
 - **Collector Heartbeats:** Windows and Linux agents report live heartbeats automatically so host status stays up to date.
 - **Threat Intel Watchlist:** Classify private/public IPs and flag known malicious IPs via **Intel** (`/api/v1/intel/lookup`).
+
+## MITRE ATT&CK Coverage (v2.5.0)
+- **Coverage Matrix:** Inspect active rule coverage and incident hits per MITRE ATT&CK technique via **MITRE** (`/api/v1/mitre/matrix`).
+- **Compact L-Menu:** Click `^` in the bottom-right console pill to expand SOC tools vertically and session/admin actions horizontally.

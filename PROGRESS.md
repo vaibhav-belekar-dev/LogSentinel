@@ -28,3 +28,7 @@
 - **SOC Audit Log Trail:** Recorded security/admin events in SQLite (`audit_store.py`, `GET /api/v1/audit`) with an Admin **Audit** viewer.
 - **Collector Heartbeat Sync:** Added periodic `send_heartbeat()` to `collectors/windows/agent.py` and `collectors/linux/agent.py`.
 - **Threat Intel & IP Enrichment:** Added IP scope classification + malicious watchlist (`threat_intel.py`, `/api/v1/intel/*`) and **Intel** modal.
+
+## v2.5.0 (Current)
+- **MITRE ATT&CK Coverage Matrix:** `GET /api/v1/mitre/matrix` (`mitre_matrix.py`) mapping active rules and incident hits across tactics/techniques.
+- **L-Shaped SOC Quick Menu (`^` + `<---`):** Compact bottom-right toggle expanding vertically for SOC tools (`Triage`, `Agents`, `Searches`, `Rules`, `Intel`, `MITRE`) and horizontally for admin/session actions (`Report`, `Audit`, `Account`, `Sign Out`) on a single tap.

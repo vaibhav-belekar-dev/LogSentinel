@@ -75,6 +75,15 @@ interface LookupResult {
   threat_severity?: string;
 }
 
+interface MitreTech {
+  id: string;
+  tactic: string;
+  name: string;
+  platforms: string[];
+  active_rules: number;
+  incident_hits: number;
+}
+
 interface PreviewEvent {
   timestamp?: string;
   level?: string;
@@ -142,6 +151,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [newIpLabel, setNewIpLabel] = useState("");
   const [newIpSev, setNewIpSev] = useState("HIGH");
   const [intelMsg, setIntelMsg] = useState("");
+
+  // Compact ^ Menu & MITRE Modal State
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showMitre, setShowMitre] = useState(false);
+  const [mitreTechs, setMitreTechs] = useState<MitreTech[]>([]);
+  const [mitreStats, setMitreStats] = useState({ covered: 0, total: 0, hits: 0 });
 
   // Saved Searches Modal State
   const [showSearches, setShowSearches] = useState(false);
@@ -237,6 +252,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openAccountModal() {
+    setMenuOpen(false);
     setPwMsg("");
     setUserMsg("");
     setShowAccount(true);
@@ -246,6 +262,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openTriageModal() {
+    setMenuOpen(false);
     setShowTriage(true);
     loadIncidents().catch(() => {});
   }
@@ -259,6 +276,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openAgentsModal() {
+    setMenuOpen(false);
     setShowAgents(true);
     loadAgents().catch(() => {});
   }
@@ -287,6 +305,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openRulesModal() {
+    setMenuOpen(false);
     setTestResult("");
     setShowRules(true);
     loadRules().catch(() => {});
@@ -328,6 +347,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openAuditModal() {
+    setMenuOpen(false);
     setShowAudit(true);
     loadAudit().catch(() => {});
   }
@@ -341,6 +361,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   function openIntelModal() {
+    setMenuOpen(false);
     setIntelMsg("");
     setLookupRes(null);
     setShowIntel(true);
@@ -382,7 +403,27 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
   }
 
+  async function loadMitre() {
+    const res = await fetch("/api/v1/mitre/matrix");
+    if (res.ok) {
+      const data = await res.json();
+      setMitreTechs((data.techniques || []) as MitreTech[]);
+      setMitreStats({
+        covered: Number(data.covered_count || 0),
+        total: Number(data.total_count || 0),
+        hits: Number(data.active_incident_hits || 0),
+      });
+    }
+  }
+
+  function openMitreModal() {
+    setMenuOpen(false);
+    setShowMitre(true);
+    loadMitre().catch(() => {});
+  }
+
   function openSearchesModal() {
+    setMenuOpen(false);
     setShowSearches(true);
     setPreviewEvents([]);
     setActiveSearchLabel("");
@@ -530,6 +571,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setShowRules(false);
     setShowAudit(false);
     setShowIntel(false);
+    setShowMitre(false);
+    setMenuOpen(false);
     setUser(null);
   }
 
@@ -586,201 +629,75 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {(!authRequired || user) && (
-        <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.94)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)" }}>
-          {user && (
-            <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
-              {user.username} ({user.role})
-            </span>
-          )}
-          <button
-            onClick={openTriageModal}
-            style={{ background: "transparent", border: "none", color: "#fbbf24", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Triage
-          </button>
-          <button
-            onClick={openAgentsModal}
-            style={{ background: "transparent", border: "none", color: "#34d399", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Agents
-          </button>
-          <button
-            onClick={openSearchesModal}
-            style={{ background: "transparent", border: "none", color: "#38bdf8", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Searches
-          </button>
-          <button
-            onClick={openRulesModal}
-            style={{ background: "transparent", border: "none", color: "#f472b6", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Rules
-          </button>
-          <button
-            onClick={openIntelModal}
-            style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Intel
-          </button>
-          <button
-            onClick={() => { downloadReport().catch(() => {}); }}
-            style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-          >
-            Report
-          </button>
-          {authRequired && user && (
-            <>
-              {user.role === "admin" && (
-                <button
-                  onClick={openAuditModal}
-                  style={{ background: "transparent", border: "none", color: "#fb923c", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
-                >
-                  Audit
-                </button>
-              )}
-              <button
-                onClick={openAccountModal}
-                style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}
-              >
-                Account
-              </button>
-              <button
-                onClick={handleLogout}
-                style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}
-              >
-                Sign Out
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {showAgents && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "560px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <div style={{ fontWeight: 700, fontSize: "16px" }}>Connected Agents</div>
-              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                <button onClick={() => loadAgents()} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: "#cbd5e1", cursor: "pointer", padding: "4px 10px", fontSize: "11px" }}>Refresh</button>
-                <button onClick={() => setShowAgents(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
-              </div>
+        <>
+          {menuOpen && (
+            <div style={{ position: "fixed", bottom: "54px", right: "14px", zIndex: 9999, width: "148px", display: "flex", flexDirection: "column", gap: "4px", background: "rgba(17,24,39,0.96)", border: "1px solid #334155", borderRadius: "12px", padding: "8px", boxShadow: "0 14px 36px rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", fontFamily: "system-ui, sans-serif" }}>
+              <button onClick={openTriageModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#fbbf24", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Triage</button>
+              <button onClick={openAgentsModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#34d399", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Agents</button>
+              <button onClick={openSearchesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#38bdf8", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Searches</button>
+              <button onClick={openRulesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f472b6", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Rules</button>
+              <button onClick={openIntelModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f87171", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Intel</button>
+              <button onClick={openMitreModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#c084fc", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>MITRE</button>
             </div>
-            {agents.length === 0 ? (
-              <div style={{ fontSize: "13px", color: "#94a3b8", padding: "10px 0" }}>No collectors registered yet.</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {agents.map((a, i) => {
-                  const isOnline = a.status === "online";
-                  return (
-                    <div key={a.agent_id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", fontSize: "12px" }}>
-                      <div>
-                        <strong style={{ color: "#f8fafc" }}>{a.hostname || a.host || "unknown"}</strong>{" "}
-                        <span style={{ color: "#38bdf8" }}>[{a.platform || "linux"}]</span>
-                        {a.seconds_since_seen != null && (
-                          <span style={{ color: "#64748b", marginLeft: "8px" }}>{a.seconds_since_seen}s ago</span>
-                        )}
-                      </div>
-                      <span style={{ padding: "2px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: 600, background: isOnline ? "rgba(16,185,129,0.15)" : "rgba(100,116,139,0.2)", color: isOnline ? "#34d399" : "#94a3b8" }}>
-                        {a.status || "offline"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+          )}
+
+          <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.95)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
+            {menuOpen && (
+              <>
+                <button onClick={() => { setMenuOpen(false); downloadReport().catch(() => {}); }} style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Report</button>
+                {authRequired && user && (
+                  <>
+                    {user.role === "admin" && (
+                      <button onClick={openAuditModal} style={{ background: "transparent", border: "none", color: "#fb923c", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Audit</button>
+                    )}
+                    <button onClick={openAccountModal} style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}>Account</button>
+                    <button onClick={handleLogout} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}>Sign Out</button>
+                  </>
+                )}
+                <span style={{ color: "#334155" }}>|</span>
+              </>
             )}
+            {user && (
+              <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
+                {user.username} ({user.role})
+              </span>
+            )}
+            <button
+              onClick={() => setMenuOpen((prev) => !prev)}
+              style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "999px", color: "#f8fafc", cursor: "pointer", fontSize: "12px", fontWeight: 700, padding: "2px 9px" }}
+            >
+              {menuOpen ? "v" : "^"}
+            </button>
           </div>
-        </div>
+        </>
       )}
 
-      {showRules && (
+      {showMitre && (
         <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
           <div style={{ width: "100%", maxWidth: "660px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <div style={{ fontWeight: 700, fontSize: "16px" }}>Detection Rules & Regex Tester</div>
-              <button onClick={() => setShowRules(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
-            </div>
-
-            <form onSubmit={handleTestPattern} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "12px", marginBottom: "16px" }}>
-              <div style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1", marginBottom: "8px" }}>Test Regex Before Saving</div>
-              <input
-                value={testPattern}
-                onChange={(e) => setTestPattern(e.target.value)}
-                placeholder="Regex pattern..."
-                required
-                style={{ width: "100%", boxSizing: "border-box", background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "12px", marginBottom: "8px", fontFamily: "monospace" }}
-              />
-              <textarea
-                rows={3}
-                value={testSamples}
-                onChange={(e) => setTestSamples(e.target.value)}
-                placeholder="Paste sample log lines (one per line)..."
-                style={{ width: "100%", boxSizing: "border-box", background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "11px", marginBottom: "8px", fontFamily: "monospace" }}
-              />
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
-                  Test Regex
-                </button>
-                {testResult && <span style={{ fontSize: "12px", color: "#93c5fd" }}>{testResult}</span>}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "16px" }}>MITRE ATT&CK Coverage</div>
+                <div style={{ fontSize: "12px", color: "#94a3b8" }}>
+                  Covered: {mitreStats.covered}/{mitreStats.total} techniques | Incident Hits: {mitreStats.hits}
+                </div>
               </div>
-            </form>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {rulesList.map((r, i) => {
-                const rid = String(r.rule_id || r.id || i);
-                const enabled = r.enabled !== false;
-                return (
-                  <div key={rid} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "9px 12px", fontSize: "12px", opacity: enabled ? 1 : 0.6 }}>
-                    <div>
-                      <strong style={{ color: "#f8fafc" }}>{r.name || rid}</strong>{" "}
-                      <span style={{ color: "#fbbf24" }}>[{r.severity || "HIGH"}]</span>{" "}
-                      <code style={{ color: "#94a3b8" }}>{r.pattern}</code>
-                    </div>
-                    {(!authRequired || user?.role === "admin") && (
-                      <button
-                        onClick={() => handleToggleRule(rid, !enabled)}
-                        style={{ background: enabled ? "rgba(16,185,129,0.15)" : "rgba(100,116,139,0.2)", border: "1px solid #334155", borderRadius: "999px", color: enabled ? "#34d399" : "#94a3b8", cursor: "pointer", padding: "3px 10px", fontSize: "11px", fontWeight: 600 }}
-                      >
-                        {enabled ? "Active" : "Paused"}
-                      </button>
-                    )}
+              <button onClick={() => setShowMitre(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+              {mitreTechs.map((t) => (
+                <div key={t.id} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", fontSize: "12px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                    <strong style={{ color: "#c084fc" }}>{t.id}</strong>
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>{t.tactic}</span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showAudit && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "680px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <div style={{ fontWeight: 700, fontSize: "16px" }}>SOC Audit Trail</div>
-              <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-                <button onClick={() => loadAudit()} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: "#cbd5e1", cursor: "pointer", padding: "4px 10px", fontSize: "11px" }}>Refresh</button>
-                <button onClick={() => setShowAudit(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
-              </div>
-            </div>
-            {auditLogs.length === 0 ? (
-              <div style={{ fontSize: "13px", color: "#94a3b8", padding: "10px 0" }}>No audit events recorded yet.</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {auditLogs.map((log) => (
-                  <div key={log.id} style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "8px 10px", fontSize: "12px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "2px" }}>
-                      <span>
-                        <strong style={{ color: "#fb923c" }}>{log.action}</strong>{" "}
-                        <span style={{ color: "#94a3b8" }}>by</span>{" "}
-                        <strong style={{ color: "#f8fafc" }}>{log.actor}</strong>{" "}
-                        {log.target && <code style={{ color: "#38bdf8" }}>({log.target})</code>}
-                      </span>
-                      <span style={{ fontSize: "11px", color: "#64748b" }}>{log.created_at.slice(0, 19).replace("T", " ")}</span>
-                    </div>
-                    {log.details && <div style={{ fontSize: "11px", color: "#94a3b8" }}>{log.details}</div>}
+                  <div style={{ color: "#f8fafc", fontWeight: 600, marginBottom: "4px" }}>{t.name}</div>
+                  <div style={{ fontSize: "11px", color: "#94a3b8" }}>
+                    Rules: <strong style={{ color: t.active_rules > 0 ? "#34d399" : "#64748b" }}>{t.active_rules}</strong> | Hits: <strong style={{ color: t.incident_hits > 0 ? "#f87171" : "#64748b" }}>{t.incident_hits}</strong>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
