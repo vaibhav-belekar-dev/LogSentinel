@@ -60,6 +60,21 @@ interface AuditItem {
   created_at: string;
 }
 
+interface ThreatIpItem {
+  ip: string;
+  label: string;
+  severity: string;
+  source: string;
+}
+
+interface LookupResult {
+  ip: string;
+  scope: string;
+  is_malicious: boolean;
+  threat_label?: string;
+  threat_severity?: string;
+}
+
 interface PreviewEvent {
   timestamp?: string;
   level?: string;
@@ -117,6 +132,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   // Audit Log Modal State
   const [showAudit, setShowAudit] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+
+  // Threat Intel Modal State
+  const [showIntel, setShowIntel] = useState(false);
+  const [lookupIp, setLookupIp] = useState("185.220.101.5");
+  const [lookupRes, setLookupRes] = useState<LookupResult | null>(null);
+  const [threatIps, setThreatIps] = useState<ThreatIpItem[]>([]);
+  const [newIp, setNewIp] = useState("");
+  const [newIpLabel, setNewIpLabel] = useState("");
+  const [newIpSev, setNewIpSev] = useState("HIGH");
+  const [intelMsg, setIntelMsg] = useState("");
 
   // Saved Searches Modal State
   const [showSearches, setShowSearches] = useState(false);
@@ -307,6 +332,56 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     loadAudit().catch(() => {});
   }
 
+  async function loadThreatIps() {
+    const res = await fetch("/api/v1/intel/ips");
+    if (res.ok) {
+      const data = await res.json();
+      setThreatIps((data.ips || []) as ThreatIpItem[]);
+    }
+  }
+
+  function openIntelModal() {
+    setIntelMsg("");
+    setLookupRes(null);
+    setShowIntel(true);
+    loadThreatIps().catch(() => {});
+  }
+
+  async function handleLookupIp(e: FormEvent) {
+    e.preventDefault();
+    setIntelMsg("");
+    const res = await fetch(`/api/v1/intel/lookup?ip=${encodeURIComponent(lookupIp)}`);
+    if (res.ok) {
+      setLookupRes((await res.json()) as LookupResult);
+    }
+  }
+
+  async function handleAddThreatIp(e: FormEvent) {
+    e.preventDefault();
+    setIntelMsg("");
+    const res = await fetch("/api/v1/intel/ips", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ip: newIp, label: newIpLabel, severity: newIpSev }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setIntelMsg(data.detail || "Failed to add IP");
+      return;
+    }
+    setNewIp("");
+    setNewIpLabel("");
+    setIntelMsg(`Added ${data.item.ip} to watchlist.`);
+    await loadThreatIps();
+  }
+
+  async function handleDeleteThreatIp(ip: string) {
+    const res = await fetch(`/api/v1/intel/ips/${encodeURIComponent(ip)}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadThreatIps();
+    }
+  }
+
   function openSearchesModal() {
     setShowSearches(true);
     setPreviewEvents([]);
@@ -454,6 +529,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setShowAgents(false);
     setShowRules(false);
     setShowAudit(false);
+    setShowIntel(false);
     setUser(null);
   }
 
@@ -539,6 +615,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             style={{ background: "transparent", border: "none", color: "#f472b6", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
           >
             Rules
+          </button>
+          <button
+            onClick={openIntelModal}
+            style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}
+          >
+            Intel
           </button>
           <button
             onClick={() => { downloadReport().catch(() => {}); }}
@@ -699,6 +781,92 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showIntel && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+          <div style={{ width: "100%", maxWidth: "620px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>Threat Intel & IP Lookup</div>
+              <button onClick={() => setShowIntel(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+            </div>
+
+            <form onSubmit={handleLookupIp} style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+              <input
+                value={lookupIp}
+                onChange={(e) => setLookupIp(e.target.value)}
+                placeholder="Enter IPv4/IPv6 (e.g. 185.220.101.5)"
+                required
+                style={{ flex: 1, background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 10px", color: "#f8fafc", fontSize: "12px", fontFamily: "monospace" }}
+              />
+              <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
+                Lookup IP
+              </button>
+            </form>
+
+            {lookupRes && (
+              <div style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", marginBottom: "14px", fontSize: "12px" }}>
+                <strong>{lookupRes.ip}</strong> | Scope: <span style={{ color: "#38bdf8" }}>{lookupRes.scope}</span> |{" "}
+                {lookupRes.is_malicious ? (
+                  <span style={{ color: "#f87171", fontWeight: 700 }}>
+                    MALICIOUS ({lookupRes.threat_severity}: {lookupRes.threat_label})
+                  </span>
+                ) : (
+                  <span style={{ color: "#34d399" }}>No watchlist hit</span>
+                )}
+              </div>
+            )}
+
+            {(!authRequired || user?.role === "admin") && (
+              <form onSubmit={handleAddThreatIp} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto auto", gap: "6px", marginBottom: "12px" }}>
+                <input
+                  value={newIp}
+                  onChange={(e) => setNewIp(e.target.value)}
+                  placeholder="Malicious IP"
+                  required
+                  style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 8px", color: "#f8fafc", fontSize: "12px" }}
+                />
+                <input
+                  value={newIpLabel}
+                  onChange={(e) => setNewIpLabel(e.target.value)}
+                  placeholder="Threat label"
+                  required
+                  style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 8px", color: "#f8fafc", fontSize: "12px" }}
+                />
+                <select
+                  value={newIpSev}
+                  onChange={(e) => setNewIpSev(e.target.value)}
+                  style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 6px", color: "#f8fafc", fontSize: "12px" }}
+                >
+                  <option value="HIGH">HIGH</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                </select>
+                <button type="submit" style={{ background: "#ef4444", color: "#fff", border: "none", borderRadius: "6px", padding: "7px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
+                  Add
+                </button>
+              </form>
+            )}
+            {intelMsg && <div style={{ fontSize: "12px", color: "#93c5fd", marginBottom: "8px" }}>{intelMsg}</div>}
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              {threatIps.map((item) => (
+                <div key={item.ip} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "7px 10px", fontSize: "12px" }}>
+                  <span>
+                    <code style={{ color: "#f87171", fontWeight: 600 }}>{item.ip}</code>{" "}
+                    <span style={{ color: "#fbbf24" }}>[{item.severity}]</span>{" "}
+                    <span style={{ color: "#cbd5e1" }}>{item.label}</span>
+                  </span>
+                  {(!authRequired || user?.role === "admin") && (
+                    <button onClick={() => handleDeleteThreatIp(item.ip)} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: "12px" }}>
+                      Delete
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

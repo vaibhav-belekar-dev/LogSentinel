@@ -33,3 +33,8 @@ When `REQUIRE_DASHBOARD_AUTH=true` (enabled by default in `docker-compose.yml`),
 - **Agents Health:** Track Windows & Linux collectors (`online` / `offline`, `last_seen`) via **Agents**.
 - **SOC Shift Reports:** Export a Markdown or JSON summary via **Report** or `GET /api/v1/reports/summary`.
 - **Rule Tester & Toggle:** Validate regex patterns against sample logs and pause/resume rules via **Rules**.
+
+## Auditing & Threat Intel (v2.4.0)
+- **Audit Log:** Track logins, user changes, rule toggles, and incident triage via **Audit** (Admin-only).
+- **Collector Heartbeats:** Windows and Linux agents report live heartbeats automatically so host status stays up to date.
+- **Threat Intel Watchlist:** Classify private/public IPs and flag known malicious IPs via **Intel** (`/api/v1/intel/lookup`).

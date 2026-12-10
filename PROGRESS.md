@@ -23,3 +23,8 @@
 - **Live Agent Health & Heartbeat Monitor:** `POST /api/v1/agents/heartbeat`, automatic `online`/`offline` status enrichment in `/api/v1/agents`, and **Agents** modal.
 - **SOC Summary Report Export:** `GET /api/v1/reports/summary` (JSON & downloadable Markdown shift report) + **Report** button.
 - **Detection Rule Tester & Enable/Disable Toggle:** `POST /api/v1/rules/test` regex tester, `PATCH /api/v1/rules/{rule_id}/toggle` pause/resume, and **Rules** modal.
+
+## v2.4.0 (Current)
+- **SOC Audit Log Trail:** Recorded security/admin events in SQLite (`audit_store.py`, `GET /api/v1/audit`) with an Admin **Audit** viewer.
+- **Collector Heartbeat Sync:** Added periodic `send_heartbeat()` to `collectors/windows/agent.py` and `collectors/linux/agent.py`.
+- **Threat Intel & IP Enrichment:** Added IP scope classification + malicious watchlist (`threat_intel.py`, `/api/v1/intel/*`) and **Intel** modal.

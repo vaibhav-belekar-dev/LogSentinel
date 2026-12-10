@@ -5,6 +5,7 @@ from backend.app.services.incident_store import get_triage_map, set_incident_tri
 from backend.app.services.saved_search_store import create_saved_search, delete_saved_search, list_saved_searches, seed_default_searches
 from backend.app.services.report_builder import build_soc_report
 from backend.app.services.audit_store import list_audit_logs, record_audit
+from backend.app.services.threat_intel import add_threat_ip, classify_ip, delete_threat_ip, list_threat_ips, seed_default_threat_ips
 from backend.app.services.auth_store import authenticate_user, create_access_token, decode_access_token, seed_default_users, change_password, delete_user, create_user, list_users
 from fastapi import FastAPI, File, Form, UploadFile, Depends, Header, HTTPException
 from fastapi.responses import PlainTextResponse,  FileResponse
@@ -30,6 +31,7 @@ app = FastAPI(title="LogSentinel SIEM API", version="2.1.0")
 seed_default_rules()
 seed_default_users()
 seed_default_searches()
+seed_default_threat_ips()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 def _sev(lvl: str) -> str:
@@ -167,6 +169,39 @@ async def api_toggle_rule(rule_id: str, payload: dict, admin: dict = Depends(req
 @app.get("/api/v1/audit")
 async def api_list_audit(limit: int = 100, _: dict = Depends(require_admin)) -> dict:
     return {"logs": list_audit_logs(limit=limit)}
+
+
+
+@app.get("/api/v1/intel/lookup")
+async def api_intel_lookup(ip: str, _: dict = Depends(get_current_user)) -> dict:
+    return classify_ip(ip)
+
+
+@app.get("/api/v1/intel/ips")
+async def api_list_intel_ips(_: dict = Depends(get_current_user)) -> dict:
+    return {"ips": list_threat_ips()}
+
+
+@app.post("/api/v1/intel/ips")
+async def api_add_intel_ip(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    try:
+        item = add_threat_ip(
+            ip=str(payload.get("ip", "")),
+            label=str(payload.get("label", "")),
+            severity=str(payload.get("severity", "HIGH")),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(admin["username"], "threat_ip_added", item["ip"], item["label"])
+    return {"item": item}
+
+
+@app.delete("/api/v1/intel/ips/{ip}")
+async def api_delete_intel_ip(ip: str, admin: dict = Depends(require_admin)) -> dict:
+    if not delete_threat_ip(ip):
+        raise HTTPException(status_code=404, detail="IP not found in watchlist")
+    record_audit(admin["username"], "threat_ip_deleted", ip)
+    return {"deleted": ip}
 
 @app.post("/api/v1/auth/login")
 async def login(payload: dict) -> dict:
