@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Lvl = "FATAL" | "ERROR" | "WARN" | "INFO" | "DEBUG";
@@ -29,6 +30,45 @@ function normLvl(e: Partial<LogEvent>): Lvl {
   if (s === "MEDIUM" || s === "WARN" || s === "WARNING") return "WARN";
   if (s === "DEBUG") return "DEBUG";
   return "INFO";
+}
+
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+function AnimatedNumber({ value, decimals = 0, suffix = "" }: { value: number; decimals?: number; suffix?: string }) {
+  const [display, setDisplay] = useState(value);
+  const prevRef = useRef(value);
+
+  useEffect(() => {
+    const start = prevRef.current;
+    const diff = value - start;
+    if (Math.abs(diff) < 0.001) {
+      setDisplay(value);
+      return;
+    }
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      prevRef.current = value;
+      setDisplay(value);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const dur = 280;
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(start + diff * eased);
+      if (p < 1) {
+        raf = requestAnimationFrame(step);
+      } else {
+        prevRef.current = value;
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  return <>{decimals > 0 ? display.toFixed(decimals) : Math.round(display)}{suffix}</>;
 }
 
 export default function App() {
@@ -212,7 +252,7 @@ export default function App() {
           <button onClick={() => setSideOpen(!sideOpen)} style={{ background: "var(--bg-elevated)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>&#9776;</button>
           <strong style={{ fontSize: 17 }}>LogSentinel SIEM (React)</strong>
           <span style={{ fontSize: 11, padding: "3px 9px", borderRadius: 999, background: "rgba(16,185,129,0.15)", color: "#10B981", border: "1px solid rgba(16,185,129,0.3)" }}>OpenSearch: {osStatus}</span>
-          <div style={{ display: "flex", gap: 4, background: "var(--bg-canvas)", padding: 3, borderRadius: 8, border: "1px solid var(--border-subtle)" }}>{([["all","All SIEM"],["windows","Windows"],["linux","Linux"]] as const).map(([m,lbl])=>(<button key={m} onClick={()=>{setPlatMode(m);if(m!=="all")setUpPlat(m);}} style={{padding:"5px 10px",fontSize:12,fontWeight:700,borderRadius:6,cursor:"pointer",border:"none",background:platMode===m?"var(--accent-primary)":"transparent",color:platMode===m?"var(--bg-canvas)":"var(--text-secondary)"}}>{lbl}</button>))}</div>
+          <div style={{ display: "flex", gap: 4, background: "var(--bg-canvas)", padding: 3, borderRadius: 8, border: "1px solid var(--border-subtle)" }}>{([["all","All SIEM"],["windows","Windows"],["linux","Linux"]] as const).map(([m,lbl])=>(<button key={m} onClick={()=>{setPlatMode(m);if(m!=="all")setUpPlat(m);}} style={{position:"relative",padding:"5px 10px",fontSize:12,fontWeight:700,borderRadius:6,cursor:"pointer",border:"none",background:"transparent",color:platMode===m?"var(--bg-canvas)":"var(--text-secondary)"}}>{platMode===m&&<motion.span layoutId="platPill" transition={{duration:0.18,ease:EASE_OUT}} style={{position:"absolute",inset:0,borderRadius:6,background:"var(--accent-primary)",zIndex:0}}/>}<span style={{position:"relative",zIndex:1}}>{lbl}</span></button>))}</div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button onClick={loadDemo} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>Load Demo Stream</button>
@@ -225,21 +265,22 @@ export default function App() {
       </header>
 
       <div style={{ display: "flex", minHeight: "calc(100vh - 54px)" }}>
+        <AnimatePresence initial={false}>
         {sideOpen && (
-          <>
+          <motion.div initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: sideW + 10 }} exit={{ opacity: 0, width: 0 }} transition={{ duration: 0.22, ease: EASE_OUT }} style={{ display: "flex", flexShrink: 0, overflow: "hidden" }}>
             <aside style={{ width: sideW, flexShrink: 0, background: "var(--bg-surface)", borderRight: "1px solid var(--border-subtle)", padding: 14 }}>
               <input value={facetQ} onChange={(e) => setFacetQ(e.target.value)} placeholder="Filter facets..." style={{ width: "100%", marginBottom: 12, background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }} />
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", marginBottom: 8 }}>LOG LEVEL (CLICK TO FILTER)</div>
               {LVLS.filter((l) => lvlCounts[l] > 0 && (!facetQ || l.toLowerCase().includes(facetQ.toLowerCase()))).map((l) => {
                 const next = new Set(selLvls);
                 return (
-                  <div key={l} onClick={() => { if (next.has(l)) next.delete(l); else next.add(l); setSelLvls(next); }} style={{ padding: 6, borderRadius: 6, cursor: "pointer", marginBottom: 5, border: `1px solid ${selLvls.has(l) ? COL[l] : "transparent"}`, background: selLvls.has(l) ? "var(--bg-elevated)" : "transparent" }}>
+                  <motion.div key={l} whileHover={{ x: 3 }} transition={{ duration: 0.14, ease: EASE_OUT }} onClick={() => { if (next.has(l)) next.delete(l); else next.add(l); setSelLvls(next); }} style={{ padding: 6, borderRadius: 6, cursor: "pointer", marginBottom: 5, border: `1px solid ${selLvls.has(l) ? COL[l] : "transparent"}`, background: selLvls.has(l) ? "var(--bg-elevated)" : "transparent" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ background: BG[l], color: COL[l], padding: "2px 7px", borderRadius: 4, fontSize: 10.5, fontWeight: 700 }}>{l}</span>
                       <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{lvlCounts[l]}</span>
                     </div>
-                    <div style={{ height: 5, background: "var(--bg-canvas)", borderRadius: 3, marginTop: 5 }}><div style={{ height: "100%", width: `${Math.round((lvlCounts[l] / maxLvl) * 100)}%`, background: COL[l], borderRadius: 3 }} /></div>
-                  </div>
+                    <div style={{ height: 5, background: "var(--bg-canvas)", borderRadius: 3, marginTop: 5 }}><div style={{ height: "100%", width: `${Math.round((lvlCounts[l] / maxLvl) * 100)}%`, background: COL[l], borderRadius: 3, transition: "width 300ms cubic-bezier(0.16, 1, 0.3, 1)" }} /></div>
+                  </motion.div>
                 );
               })}
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", margin: "14px 0 6px" }}>SERVICE / SOURCE</div>
@@ -258,15 +299,16 @@ export default function App() {
               ))}
             </aside>
             <div onMouseDown={(e) => { e.preventDefault(); setRMode("side"); }} style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", background: "var(--bg-canvas)", borderLeft: "1px solid var(--border-subtle)", borderRight: "1px solid var(--border-subtle)", userSelect: "none" }}>&harr;</div>
-          </>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         <main style={{ flex: 1, minWidth: 0, padding: "16px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12 }}>
-            <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Total Events</div><strong className="mono" style={{ fontSize: 20 }}>{visible.length}</strong></div>
-            <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Error Rate (%)</div><strong className="mono" style={{ fontSize: 20, color: "var(--level-error)" }}>{visible.length ? ((errCount / visible.length) * 100).toFixed(1) : "0.0"}%</strong></div>
-            <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Events / sec</div><strong className="mono" style={{ fontSize: 20, color: "var(--accent-primary)" }}>{(visible.length / spanSec).toFixed(2)}</strong></div>
-            <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Correlated Incidents</div><strong className="mono" style={{ fontSize: 20 }}>{incidents.length}</strong></div>
+            <div className="kpi-card" style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Total Events</div><strong className="mono" style={{ fontSize: 20 }}><AnimatedNumber value={visible.length} /></strong></div>
+            <div className="kpi-card" style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Error Rate (%)</div><strong className="mono" style={{ fontSize: 20, color: "var(--level-error)" }}><AnimatedNumber value={visible.length ? (errCount / visible.length) * 100 : 0} decimals={1} suffix="%" /></strong></div>
+            <div className="kpi-card" style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Events / sec</div><strong className="mono" style={{ fontSize: 20, color: "var(--accent-primary)" }}><AnimatedNumber value={visible.length / spanSec} decimals={2} /></strong></div>
+            <div className={`kpi-card ${incidents.length > 0 ? "kpi-alert-pulse" : ""}`} style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "12px 14px" }}><div style={{ color: "var(--text-muted)", fontSize: 11.5 }}>Correlated Incidents</div><strong className="mono" style={{ fontSize: 20, color: incidents.length > 0 ? "#fbbf24" : undefined }}><AnimatedNumber value={incidents.length} /></strong></div>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "10px 12px" }}>
@@ -289,12 +331,21 @@ export default function App() {
               <div><strong>Event Timeline</strong> <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11.5, marginLeft: 8 }}>Drag across bars to zoom</span></div>
               <div style={{ display: "flex", gap: 6 }}>
                 {(["bar", "line", "donut"] as const).map((t) => (
-                  <button key={t} onClick={() => setChartType(t)} style={{ padding: "4px 9px", fontSize: 11.5, borderRadius: 6, cursor: "pointer", background: chartType === t ? "var(--accent-tint)" : "var(--bg-elevated)", color: chartType === t ? "var(--accent-primary)" : "var(--text-secondary)", border: `1px solid ${chartType === t ? "var(--accent-primary)" : "var(--border-strong)"}` }}>
-                    {t === "bar" ? "Stacked Bar" : t === "line" ? "Line / Area" : "Donut"}
+                  <button key={t} onClick={() => setChartType(t)} style={{ position: "relative", padding: "4px 9px", fontSize: 11.5, borderRadius: 6, cursor: "pointer", background: "var(--bg-elevated)", color: chartType === t ? "var(--accent-primary)" : "var(--text-secondary)", border: `1px solid ${chartType === t ? "var(--accent-primary)" : "var(--border-strong)"}` }}>
+                    {chartType === t && <motion.span layoutId="chartPill" transition={{ duration: 0.18, ease: EASE_OUT }} style={{ position: "absolute", inset: 0, borderRadius: 5, background: "var(--accent-tint)", zIndex: 0 }} />}
+                    <span style={{ position: "relative", zIndex: 1 }}>{t === "bar" ? "Stacked Bar" : t === "line" ? "Line / Area" : "Donut"}</span>
                   </button>
                 ))}
               </div>
             </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={chartType}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.15, ease: EASE_OUT }}
+              >
             {chartType === "donut" ? (
               <svg viewBox="0 0 900 165" style={{ width: "100%", height: 165 }}>
                 {(() => {
@@ -352,7 +403,9 @@ export default function App() {
                 {drag && <rect x={Math.min(drag[0], drag[1])} y={18} width={Math.abs(drag[1] - drag[0])} height={122} fill="rgba(56,189,248,0.2)" stroke="#38BDF8" />}
               </svg>
             )}
-            {hoverIdx !== null && buckets[hoverIdx] && (
+
+              </motion.div>
+            </AnimatePresence>            {hoverIdx !== null && buckets[hoverIdx] && (
               <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>
                 {new Date(buckets[hoverIdx].start).toISOString().slice(11, 19)} &ndash; {new Date(buckets[hoverIdx].end).toISOString().slice(11, 19)} UTC | Total: <b style={{ color: "var(--text-primary)" }}>{buckets[hoverIdx].total}</b> (FATAL:{buckets[hoverIdx].cnt.FATAL} ERR:{buckets[hoverIdx].cnt.ERROR} WARN:{buckets[hoverIdx].cnt.WARN} INFO:{buckets[hoverIdx].cnt.INFO})
               </div>

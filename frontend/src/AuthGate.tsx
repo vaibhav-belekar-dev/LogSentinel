@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
 interface UserInfo {
   username: string;
@@ -92,6 +93,7 @@ interface PreviewEvent {
 }
 
 const TOKEN_KEY = "logsentinel_token";
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const USER_KEY = "logsentinel_user";
 
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -627,19 +629,27 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {(!authRequired || user) && (
         <>
-          {menuOpen && (
-            <div style={{ position: "fixed", bottom: "54px", right: "14px", zIndex: 9999, width: "148px", display: "flex", flexDirection: "column", gap: "4px", background: "rgba(17,24,39,0.96)", border: "1px solid #334155", borderRadius: "12px", padding: "8px", boxShadow: "0 14px 36px rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", fontFamily: "system-ui, sans-serif" }}>
+          <AnimatePresence>
+            {menuOpen && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: 6 }}
+                transition={{ duration: 0.16, ease: EASE_OUT }}
+                style={{ transformOrigin: "bottom right", position: "fixed", bottom: "54px", right: "14px", zIndex: 9999, width: "148px", display: "flex", flexDirection: "column", gap: "4px", background: "rgba(17,24,39,0.96)", border: "1px solid #334155", borderRadius: "12px", padding: "8px", boxShadow: "0 14px 36px rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", fontFamily: "system-ui, sans-serif" }}
+              >
               <button onClick={openTriageModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#fbbf24", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Triage</button>
               <button onClick={openAgentsModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#34d399", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Agents</button>
               <button onClick={openSearchesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#38bdf8", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Searches</button>
               <button onClick={openRulesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f472b6", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Rules</button>
               <button onClick={openIntelModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f87171", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Intel</button>
               <button onClick={openMitreModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#c084fc", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>MITRE</button>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.95)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
             {menuOpen && (
@@ -662,12 +672,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 {user.username} ({user.role})
               </span>
             )}
-            <button
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              transition={{ duration: 0.12, ease: EASE_OUT }}
               onClick={() => setMenuOpen((prev) => !prev)}
               style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "999px", color: "#f8fafc", cursor: "pointer", fontSize: "12px", fontWeight: 700, padding: "2px 9px" }}
             >
               {menuOpen ? "v" : "^"}
-            </button>
+            </motion.button>
           </div>
         </>
       )}
@@ -1018,6 +1030,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         </div>
       )}
       {children}
-    </>
+    </MotionConfig>
   );
 }
