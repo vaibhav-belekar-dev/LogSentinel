@@ -103,6 +103,10 @@ export default function App() {
   const [rPat, setRPat] = useState("");
   const [whName, setWhName] = useState("");
   const [whUrl, setWhUrl] = useState("");
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
+  const [exportedFmt, setExportedFmt] = useState<"json" | "csv" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -243,6 +247,8 @@ export default function App() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: fmt === "json" ? "application/json" : "text/csv" }));
     a.download = `logsentinel-events.${fmt}`; a.click();
+    setExportedFmt(fmt);
+    setTimeout(() => setExportedFmt((cur) => (cur === fmt ? null : cur)), 1400);
   }
 
   return (
@@ -255,11 +261,11 @@ export default function App() {
           <div style={{ display: "flex", gap: 4, background: "var(--bg-canvas)", padding: 3, borderRadius: 8, border: "1px solid var(--border-subtle)" }}>{([["all","All SIEM"],["windows","Windows"],["linux","Linux"]] as const).map(([m,lbl])=>(<button key={m} onClick={()=>{setPlatMode(m);if(m!=="all")setUpPlat(m);}} style={{position:"relative",padding:"5px 10px",fontSize:12,fontWeight:700,borderRadius:6,cursor:"pointer",border:"none",background:"transparent",color:platMode===m?"var(--bg-canvas)":"var(--text-secondary)"}}>{platMode===m&&<motion.span layoutId="platPill" transition={{duration:0.18,ease:EASE_OUT}} style={{position:"absolute",inset:0,borderRadius:6,background:"var(--accent-primary)",zIndex:0}}/>}<span style={{position:"relative",zIndex:1}}>{lbl}</span></button>))}</div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button onClick={loadDemo} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>Load Demo Stream</button>
-          <form onSubmit={async (e) => { e.preventDefault(); const f = fileRef.current?.files?.[0]; if (!f) return; const fd = new FormData(); fd.append("file", f); fd.append("platform", upPlat); await fetch("/api/v1/logs/upload", { method: "POST", body: fd }); fetchAll(); }} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} disabled={demoLoading} onClick={async () => { setDemoLoading(true); try { await loadDemo(); } finally { setDemoLoading(false); } }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: demoLoading ? "wait" : "pointer", opacity: demoLoading ? 0.75 : 1 }}>{demoLoading ? "Loading..." : "Load Demo Stream"}</motion.button>
+          <form onSubmit={async (e) => { e.preventDefault(); const f = fileRef.current?.files?.[0]; if (!f || uploading) return; setUploading(true); try { const fd = new FormData(); fd.append("file", f); fd.append("platform", upPlat); await fetch("/api/v1/logs/upload", { method: "POST", body: fd }); await fetchAll(); } finally { setUploading(false); } }} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <select value={upPlat} onChange={(e) => setUpPlat(e.target.value)} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }}><option value="linux">Linux</option><option value="windows">Windows</option></select>
             <input ref={fileRef} type="file" required style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: 4, fontSize: 12 }} />
-            <button type="submit" style={{ background: "var(--accent-primary)", color: "var(--bg-canvas)", fontWeight: 700, border: "none", borderRadius: 6, padding: "7px 11px", cursor: "pointer" }}>Upload &amp; Analyze</button>
+            <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} type="submit" disabled={uploading} style={{ background: "var(--accent-primary)", color: "var(--bg-canvas)", fontWeight: 700, border: "none", borderRadius: 6, padding: "7px 11px", cursor: uploading ? "wait" : "pointer", opacity: uploading ? 0.8 : 1 }}>{uploading ? "Analyzing..." : "Upload & Analyze"}</motion.button>
           </form>
         </div>
       </header>
@@ -285,17 +291,17 @@ export default function App() {
               })}
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", margin: "14px 0 6px" }}>SERVICE / SOURCE</div>
               {svcCounts.filter(([s]) => !facetQ || s.toLowerCase().includes(facetQ.toLowerCase())).map(([svc, cnt]) => (
-                <label key={svc} style={{ display: "flex", justifyContent: "space-between", padding: "3px 4px", cursor: "pointer", color: "var(--text-secondary)", fontSize: 12.5 }}>
+                <motion.label key={svc} whileHover={{ x: 2 }} transition={{ duration: 0.14, ease: EASE_OUT }} style={{ display: "flex", justifyContent: "space-between", padding: "3px 4px", cursor: "pointer", color: "var(--text-secondary)", fontSize: 12.5, opacity: selSvcs.size > 0 && !selSvcs.has(svc) ? 0.55 : 1 }}>
                   <span><input type="checkbox" checked={selSvcs.has(svc)} onChange={() => { const n = new Set(selSvcs); if (n.has(svc)) n.delete(svc); else n.add(svc); setSelSvcs(n); }} /> {svc}</span>
                   <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{cnt}</span>
-                </label>
+                </motion.label>
               ))}
               {codeCounts.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", margin: "14px 0 6px" }}>STATUS CODE</div>}
               {codeCounts.map(([code, cnt]) => (
-                <label key={code} style={{ display: "flex", justifyContent: "space-between", padding: "3px 4px", cursor: "pointer", color: "var(--text-secondary)", fontSize: 12.5 }}>
+                <motion.label key={code} whileHover={{ x: 2 }} transition={{ duration: 0.14, ease: EASE_OUT }} style={{ display: "flex", justifyContent: "space-between", padding: "3px 4px", cursor: "pointer", color: "var(--text-secondary)", fontSize: 12.5, opacity: selCodes.size > 0 && !selCodes.has(code) ? 0.55 : 1 }}>
                   <span><input type="checkbox" checked={selCodes.has(code)} onChange={() => { const n = new Set(selCodes); if (n.has(code)) n.delete(code); else n.add(code); setSelCodes(n); }} /> {code}</span>
                   <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{cnt}</span>
-                </label>
+                </motion.label>
               ))}
             </aside>
             <div onMouseDown={(e) => { e.preventDefault(); setRMode("side"); }} style={{ width: 10, cursor: "col-resize", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", background: "var(--bg-canvas)", borderLeft: "1px solid var(--border-subtle)", borderRight: "1px solid var(--border-subtle)", userSelect: "none" }}>&harr;</div>
@@ -495,23 +501,57 @@ export default function App() {
         </main>
       </div>
 
-      <div className={`backdrop ${selected ? "open" : ""}`} onClick={() => setSelected(null)} />
-      <aside className={`drawer ${selected ? "open" : ""}`}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong>Log Detail Inspector</strong>
-          <button onClick={() => setSelected(null)} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Close &times;</button>
-        </div>
-        {selected && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button onClick={() => navigator.clipboard.writeText(JSON.stringify(selected, null, 2))} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Copy JSON</button>
-            {"_svc" in selected && <button onClick={() => { setQuery(`service:${selected._svc}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter Service: {selected._svc}</button>}
-            {"source_ip" in selected && selected.source_ip && <button onClick={() => { setQuery(`ip:${selected.source_ip}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter IP: {selected.source_ip}</button>}
-          </div>
+      <AnimatePresence>
+        {exportedFmt && (
+          <motion.div
+            key="export-toast"
+            initial={{ opacity: 0, y: 10, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.96 }}
+            transition={{ duration: 0.16, ease: EASE_OUT }}
+            style={{ position: "fixed", bottom: 18, left: 18, zIndex: 60, background: "var(--bg-elevated)", color: "#10B981", border: "1px solid rgba(16,185,129,0.4)", borderRadius: 8, padding: "7px 12px", fontSize: 12, fontWeight: 700, boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}
+          >
+            Exported {exportedFmt.toUpperCase()}!
+          </motion.div>
         )}
-        <pre className="mono" style={{ flex: 1, margin: 0, padding: 12, background: "var(--bg-canvas)", border: "1px solid var(--border-subtle)", borderRadius: 7, overflow: "auto", fontSize: 12, color: "var(--text-secondary)" }}>
-          {selected ? JSON.stringify(selected, null, 2) : ""}
-        </pre>
-      </aside>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selected && (
+          <>
+            <motion.div
+              key="inspector-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              onClick={() => setSelected(null)}
+              style={{ position: "fixed", inset: 0, background: "rgba(2, 6, 23, 0.55)", backdropFilter: "blur(2px)", zIndex: 40 }}
+            />
+            <motion.aside
+              key="inspector-drawer"
+              initial={{ opacity: 0, x: 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 28 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
+              style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: "min(520px, 92vw)", background: "var(--bg-surface)", borderLeft: "1px solid var(--border-strong)", padding: 18, zIndex: 50, display: "flex", flexDirection: "column", gap: 12, boxShadow: "-12px 0 32px rgba(0,0,0,0.45)" }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <strong>Log Detail Inspector</strong>
+                <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => setSelected(null)} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Close &times;</motion.button>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { navigator.clipboard.writeText(JSON.stringify(selected, null, 2)); setCopiedJson(true); setTimeout(() => setCopiedJson(false), 1400); }} style={{ background: "var(--bg-elevated)", color: copiedJson ? "#10B981" : "var(--text-secondary)", border: `1px solid ${copiedJson ? "rgba(16,185,129,0.45)" : "var(--border-strong)"}`, borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>{copiedJson ? "Copied!" : "Copy JSON"}</motion.button>
+                {"_svc" in selected && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`service:${selected._svc}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter Service: {selected._svc}</motion.button>}
+                {"source_ip" in selected && selected.source_ip && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`ip:${selected.source_ip}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter IP: {selected.source_ip}</motion.button>}
+              </div>
+              <pre className="mono" style={{ flex: 1, margin: 0, padding: 12, background: "var(--bg-canvas)", border: "1px solid var(--border-subtle)", borderRadius: 7, overflow: "auto", fontSize: 12, color: "var(--text-secondary)" }}>
+                {JSON.stringify(selected, null, 2)}
+              </pre>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

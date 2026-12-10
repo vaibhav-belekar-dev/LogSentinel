@@ -111,6 +111,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginShake, setLoginShake] = useState(0);
 
   // Account & User Management Modal State
   const [showAccount, setShowAccount] = useState(false);
@@ -501,6 +502,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         setError(err.detail || "Invalid credentials");
+        setLoginShake((c) => c + 1);
         return;
       }
       const data = await res.json();
@@ -589,7 +591,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (authRequired && !user) {
     return (
       <div style={{ minHeight: "100vh", background: "#0b0f17", color: "#e2e8f0", display: "grid", placeItems: "center", fontFamily: "system-ui, sans-serif", padding: "16px" }}>
-        <form onSubmit={handleLogin} style={{ width: "100%", maxWidth: "380px", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "28px", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}>
+        <motion.form key={loginShake} initial={loginShake > 0 ? { x: -6 } : { opacity: 0, scale: 0.96, y: 8 }} animate={loginShake > 0 ? { x: [-6, 6, -4, 4, 0] } : { opacity: 1, scale: 1, y: 0 }} transition={{ duration: loginShake > 0 ? 0.24 : 0.2, ease: EASE_OUT }} onSubmit={handleLogin} style={{ width: "100%", maxWidth: "380px", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "28px", boxShadow: "0 20px 50px rgba(0,0,0,0.5)" }}>
           <div style={{ fontSize: "18px", fontWeight: 700, marginBottom: "4px", color: "#f8fafc" }}>LogSentinel SIEM</div>
           <div style={{ fontSize: "13px", color: "#94a3b8", marginBottom: "20px" }}>Sign in to access the security console</div>
           {error && (
@@ -623,7 +625,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <div style={{ marginTop: "14px", fontSize: "11px", color: "#64748b", textAlign: "center" }}>
             Roles: admin (full access) | analyst (read-only rules/webhooks)
           </div>
-        </form>
+        </motion.form>
       </div>
     );
   }
@@ -652,21 +654,29 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           </AnimatePresence>
 
           <div style={{ position: "fixed", bottom: "12px", right: "14px", zIndex: 9999, display: "flex", alignItems: "center", gap: "10px", background: "rgba(17,24,39,0.95)", border: "1px solid #334155", borderRadius: "999px", padding: "6px 14px", fontSize: "12px", color: "#e2e8f0", backdropFilter: "blur(6px)", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
-            {menuOpen && (
-              <>
-                <button onClick={() => { setMenuOpen(false); downloadReport().catch(() => {}); }} style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Report</button>
-                {authRequired && user && (
-                  <>
-                    {user.role === "admin" && (
-                      <button onClick={openAuditModal} style={{ background: "transparent", border: "none", color: "#fb923c", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Audit</button>
-                    )}
-                    <button onClick={openAccountModal} style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}>Account</button>
-                    <button onClick={handleLogout} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}>Sign Out</button>
-                  </>
-                )}
-                <span style={{ color: "#334155" }}>|</span>
-              </>
-            )}
+            <AnimatePresence>
+              {menuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 12 }}
+                  transition={{ duration: 0.16, ease: EASE_OUT }}
+                  style={{ display: "flex", alignItems: "center", gap: "10px", overflow: "hidden", whiteSpace: "nowrap" }}
+                >
+                  <button onClick={() => { setMenuOpen(false); downloadReport().catch(() => {}); }} style={{ background: "transparent", border: "none", color: "#a78bfa", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Report</button>
+                  {authRequired && user && (
+                    <>
+                      {user.role === "admin" && (
+                        <button onClick={openAuditModal} style={{ background: "transparent", border: "none", color: "#fb923c", cursor: "pointer", fontSize: "12px", fontWeight: 600, padding: 0 }}>Audit</button>
+                      )}
+                      <button onClick={openAccountModal} style={{ background: "transparent", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: "12px", padding: 0 }}>Account</button>
+                      <button onClick={handleLogout} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "12px", padding: 0 }}>Sign Out</button>
+                    </>
+                  )}
+                  <span style={{ color: "#334155" }}>|</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
             {user && (
               <span style={{ color: user.role === "admin" ? "#60a5fa" : "#34d399", fontWeight: 600 }}>
                 {user.username} ({user.role})

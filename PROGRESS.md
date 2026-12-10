@@ -32,3 +32,4 @@
 ## v2.5.0 (Current)
 - **MITRE ATT&CK Coverage Matrix:** `GET /api/v1/mitre/matrix` (`mitre_matrix.py`) mapping active rules and incident hits across tactics/techniques.
 - **L-Shaped SOC Quick Menu (`^` + `<---`):** Compact bottom-right toggle expanding vertically for SOC tools (`Triage`, `Agents`, `Searches`, `Rules`, `Intel`, `MITRE`) and horizontally for admin/session actions (`Report`, `Audit`, `Account`, `Sign Out`) on a single tap.
+- **Interactive UI Animations:** Added Framer Motion & CSS GPU-accelerated transitions (`120ms-240ms`, `prefers-reduced-motion`) across the Sign-In card, L-menu, modals, KPI counters, chart switches, facet dimming, action buttons, export toast, and slide-over Detail Inspector.
