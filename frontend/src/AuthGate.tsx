@@ -641,12 +641,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 transition={{ duration: 0.16, ease: EASE_OUT }}
                 style={{ transformOrigin: "bottom right", position: "fixed", bottom: "54px", right: "14px", zIndex: 9999, width: "148px", display: "flex", flexDirection: "column", gap: "4px", background: "rgba(17,24,39,0.96)", border: "1px solid #334155", borderRadius: "12px", padding: "8px", boxShadow: "0 14px 36px rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", fontFamily: "system-ui, sans-serif" }}
               >
-              <button onClick={openTriageModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#fbbf24", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Triage</button>
-              <button onClick={openAgentsModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#34d399", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Agents</button>
-              <button onClick={openSearchesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#38bdf8", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Searches</button>
-              <button onClick={openRulesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f472b6", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Rules</button>
-              <button onClick={openIntelModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f87171", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Intel</button>
-              <button onClick={openMitreModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#c084fc", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>MITRE</button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openTriageModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#fbbf24", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Triage</motion.button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openAgentsModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#34d399", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Agents</motion.button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openSearchesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#38bdf8", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Searches</motion.button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openRulesModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f472b6", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Rules</motion.button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openIntelModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#f87171", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>Intel</motion.button>
+              <motion.button whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={openMitreModal} style={{ textAlign: "left", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", color: "#c084fc", cursor: "pointer", padding: "6px 10px", fontSize: "12px", fontWeight: 600 }}>MITRE</motion.button>
               </motion.div>
             )}
           </AnimatePresence>
@@ -684,9 +684,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         </>
       )}
 
-      {showMitre && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "660px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+      <AnimatePresence>
+        {showMitre && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "660px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: "16px" }}>MITRE ATT&CK Coverage</div>
@@ -710,13 +711,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {showIntel && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "620px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+      <AnimatePresence>
+        {showIntel && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "620px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Threat Intel & IP Lookup</div>
               <button onClick={() => setShowIntel(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
@@ -796,13 +799,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {showSearches && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+      <AnimatePresence>
+        {showSearches && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Saved Investigation Searches</div>
               <button onClick={() => setShowSearches(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
@@ -877,13 +882,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 )}
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {showTriage && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+      <AnimatePresence>
+        {showTriage && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "640px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>SOC Incident Triage</div>
               <button onClick={() => setShowTriage(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
@@ -937,13 +944,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 })}
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {showAccount && user && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
-          <div style={{ width: "100%", maxWidth: "460px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+      <AnimatePresence>
+        {showAccount && user && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "460px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <div style={{ fontWeight: 700, fontSize: "16px" }}>Account & Access ({user.username})</div>
               <button onClick={() => setShowAccount(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
@@ -1026,9 +1035,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {children}
     </MotionConfig>
   );

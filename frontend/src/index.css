@@ -55,3 +55,29 @@ tr {
 .kpi-alert-pulse {
   animation: kpiAlertPulse 2.4s ease-in-out infinite;
 }
+
+@keyframes barGrow {
+  from { transform: scaleY(0); opacity: 0.5; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+svg rect {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: barGrow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes rowFlash {
+  0% { background-color: rgba(56, 189, 248, 0.16); }
+  100% { background-color: transparent; }
+}
+tbody tr {
+  animation: rowFlash 350ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.55) !important;
+}
+input[type="checkbox"] {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+input[type="checkbox"]:checked {
+  transform: scale(1.08);
+}
