@@ -21,6 +21,7 @@ from backend.app.services.agent_store import verify_api_key
 from backend.app.services.rules_store import test_rule_pattern,  toggle_rule,  add_rule, delete_rule, list_rules, seed_default_rules
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks, notify_incidents
 from backend.app.services.correlator import correlate_events
+from backend.app.services.mitre_matrix import build_mitre_matrix
 from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -327,6 +328,17 @@ async def get_incidents() -> dict:
     inc = correlate_events(evs, custom_rules=list_rules())
     return {"count": len(inc), "incidents": inc}
 
+
+@app.get("/api/v1/mitre/matrix")
+async def api_mitre_matrix() -> dict:
+    try:
+        evs = await search_events(limit=500)
+    except Exception:
+        evs = []
+    rules = list_rules()
+    inc = correlate_events(evs, custom_rules=rules)
+    return build_mitre_matrix(rules, inc)
+
 class AgentRegister(BaseModel):
     hostname: str
     platform: str = "linux"
@@ -349,6 +361,8 @@ class RuleCreate(BaseModel):
     severity: str = "high"
     pattern: str
     threshold: int = 1
+    mitre_id: str = ""
+    mitre_tactic: str = ""
 
 @app.get("/api/v1/rules")
 async def api_list_rules() -> dict:
@@ -358,7 +372,7 @@ async def api_list_rules() -> dict:
 @app.post("/api/v1/rules")
 async def api_add_rule(req: RuleCreate, _: dict = Depends(require_admin)) -> dict:
     try:
-        return add_rule(req.title, req.severity, req.pattern, req.threshold)
+        return add_rule(req.title, req.severity, req.pattern, req.threshold, req.mitre_id, req.mitre_tactic)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid rule: {exc}")
 

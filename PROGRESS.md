@@ -33,3 +33,8 @@
 - **MITRE ATT&CK Coverage Matrix:** `GET /api/v1/mitre/matrix` (`mitre_matrix.py`) mapping active rules and incident hits across tactics/techniques.
 - **L-Shaped SOC Quick Menu (`^` + `<---`):** Compact bottom-right toggle expanding vertically for SOC tools (`Triage`, `Agents`, `Searches`, `Rules`, `Intel`, `MITRE`) and horizontally for admin/session actions (`Report`, `Audit`, `Account`, `Sign Out`) on a single tap.
 - **Interactive UI Animations:** Added Framer Motion & CSS GPU-accelerated transitions (`120ms-240ms`, `prefers-reduced-motion`) across the Sign-In card, L-menu, modals, KPI counters, chart switches, facet dimming, action buttons, export toast, and slide-over Detail Inspector.
+
+## v2.6.0 (Current)
+- **MITRE Rule Mapping & Live Alerting:** Added `mitre_matrix.py` (`GET /api/v1/mitre/matrix`), automatic ATT&CK technique inference on custom rules (`rules_store.py`, `correlator.py`), MITRE selector & rule badges in the UI, and Live Tail `ERROR`/`FATAL` alert toasts.
+- **Threat Intel ASN/Region & Collector Upgrades:** Added offline CIDR ASN/region enrichment (`lookup_asn_region` in `threat_intel.py`), `--journald`/`--unit` support in `collectors/linux/agent.py`, and `--event-ids` filtering + deduplication in `collectors/windows/agent.py`.
+- **Keyboard Shortcuts, Persisted Layout & Theme Toggle:** Added `/` (focus query), `L` (toggle Live Tail), `Esc` (close inspector), `localStorage` persistence for sidebar/grid/chart/theme, and a Dark/Light theme toggle.

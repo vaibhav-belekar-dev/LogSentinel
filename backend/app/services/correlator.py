@@ -46,18 +46,21 @@ def correlate_events(events: list[dict[str, Any]], custom_rules: list[dict[str, 
             })
 
     for rule in custom_rules or []:
+        if rule.get("enabled") is False:
+            continue
         try:
             rx = re.compile(rule["pattern"])
         except re.error:
             continue
         matched = [e for e in events if rx.search(f"{e.get('message','')} {e.get('raw_event','')}")]
         if len(matched) >= int(rule.get("threshold", 1)):
+            mitre_tag = f"{rule.get('mitre_id', '')} {rule.get('mitre_tactic', '')}".strip()
             incidents.append({
                 "incident_id": f"INC-{rule['rule_id']}",
                 "title": f"Custom Rule: {rule['title']}",
                 "severity": rule.get("severity", "high"),
                 "stages": [f"Pattern: {rule['pattern']}"],
-                "mitre": ["Custom Rule"],
+                "mitre": [mitre_tag] if mitre_tag else ["Custom Rule"],
                 "event_count": len(matched),
                 "evidence": [e.get("message", "") for e in matched[:5]],
             })

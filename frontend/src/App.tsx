@@ -12,7 +12,7 @@ interface Incident {
   incident_id: string; title: string; severity: string; stages: string[];
   mitre?: string[]; event_count: number; evidence?: string[];
 }
-interface RuleItem { rule_id: string; title: string; severity: string; pattern: string; }
+interface RuleItem { rule_id: string; title: string; severity: string; pattern: string; mitre_id?: string; mitre_tactic?: string; enabled?: boolean; }
 interface WebhookItem { webhook_id: string; name: string; url: string; }
 interface AgentItem { agent_id: string; hostname: string; platform: string; }
 
@@ -86,28 +86,34 @@ export default function App() {
   const [selSvcs, setSelSvcs] = useState<Set<string>>(new Set());
   const [selCodes, setSelCodes] = useState<Set<string>>(new Set());
   const [hiddenLvls, setHiddenLvls] = useState<Set<Lvl>>(new Set());
-  const [chartType, setChartType] = useState<"bar" | "line" | "donut">("bar");
+  const [chartType, setChartType] = useState<"bar" | "line" | "donut">(() => {
+    try { const v = localStorage.getItem("ls_chart"); return (v === "line" || v === "donut") ? v : "bar"; } catch { return "bar"; }
+  });
   const [useRate, setUseRate] = useState(false);
   const [zoom, setZoom] = useState<[number, number] | null>(null);
   const [drag, setDrag] = useState<[number, number] | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [live, setLive] = useState(false);
-  const [sideOpen, setSideOpen] = useState(true);
-  const [sideW, setSideW] = useState(248);
-  const [leftPct, setLeftPct] = useState(70);
+  const [sideOpen, setSideOpen] = useState(() => { try { return localStorage.getItem("ls_side_open") !== "0"; } catch { return true; } });
+  const [sideW, setSideW] = useState(() => { try { return Number(localStorage.getItem("ls_side_w")) || 248; } catch { return 248; } });
+  const [leftPct, setLeftPct] = useState(() => { try { return Number(localStorage.getItem("ls_left_pct")) || 70; } catch { return 70; } });
+  const [theme, setTheme] = useState<"dark" | "light">(() => { try { return localStorage.getItem("ls_theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
   const [rMode, setRMode] = useState<"side" | "grid" | null>(null);
   const [selected, setSelected] = useState<LogEvent | Incident | null>(null);
   const [upPlat, setUpPlat] = useState("linux");
   const [rTitle, setRTitle] = useState("");
   const [rSev, setRSev] = useState("high");
   const [rPat, setRPat] = useState("");
+  const [rMitre, setRMitre] = useState("");
   const [whName, setWhName] = useState("");
   const [whUrl, setWhUrl] = useState("");
   const [demoLoading, setDemoLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
   const [exportedFmt, setExportedFmt] = useState<"json" | "csv" | null>(null);
+  const [liveAlert, setLiveAlert] = useState<{ title: string; lvl: Lvl } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const queryRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   async function fetchAll() {
@@ -128,7 +134,25 @@ export default function App() {
     fetchAll();
   }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelected(null); };
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("ls_theme", theme); } catch {}
+  }, [theme]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("ls_chart", chartType);
+      localStorage.setItem("ls_side_open", sideOpen ? "1" : "0");
+      localStorage.setItem("ls_side_w", String(Math.round(sideW)));
+      localStorage.setItem("ls_left_pct", String(Math.round(leftPct)));
+    } catch {}
+  }, [chartType, sideOpen, sideW, leftPct]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setSelected(null); return; }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "/") { e.preventDefault(); queryRef.current?.focus(); }
+      else if (e.key.toLowerCase() === "l") { setLive((v) => !v); }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -140,8 +164,13 @@ export default function App() {
       try {
         const msg = JSON.parse(m.data);
         if (msg.events) {
-          const inc = msg.events.map((e: LogEvent) => ({ ...e, _ts: Date.parse(e.timestamp) || Date.now(), _lvl: normLvl(e), _svc: e.service || e.source || "system" }));
+          const inc: LogEvent[] = msg.events.map((e: LogEvent) => ({ ...e, _ts: Date.parse(e.timestamp) || Date.now(), _lvl: normLvl(e), _svc: e.service || e.source || "system" }));
           setRaw((prev) => [...inc, ...prev].slice(0, 1000));
+          const crit = inc.find((e) => e._lvl === "FATAL" || e._lvl === "ERROR");
+          if (crit) {
+            setLiveAlert({ title: `${crit._lvl}: ${(crit.message || "").slice(0, 72)}`, lvl: crit._lvl });
+            setTimeout(() => setLiveAlert(null), 4000);
+          }
         }
       } catch {}
     };
@@ -261,6 +290,7 @@ export default function App() {
           <div style={{ display: "flex", gap: 4, background: "var(--bg-canvas)", padding: 3, borderRadius: 8, border: "1px solid var(--border-subtle)" }}>{([["all","All SIEM"],["windows","Windows"],["linux","Linux"]] as const).map(([m,lbl])=>(<button key={m} onClick={()=>{setPlatMode(m);if(m!=="all")setUpPlat(m);}} style={{position:"relative",padding:"5px 10px",fontSize:12,fontWeight:700,borderRadius:6,cursor:"pointer",border:"none",background:"transparent",color:platMode===m?"var(--bg-canvas)":"var(--text-secondary)"}}>{platMode===m&&<motion.span layoutId="platPill" transition={{duration:0.18,ease:EASE_OUT}} style={{position:"absolute",inset:0,borderRadius:6,background:"var(--accent-primary)",zIndex:0}}/>}<span style={{position:"relative",zIndex:1}}>{lbl}</span></button>))}</div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} title="Toggle Dark/Light Theme" style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer", fontSize: 12 }}>{theme === "dark" ? "Light" : "Dark"}</motion.button>
           <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} disabled={demoLoading} onClick={async () => { setDemoLoading(true); try { await loadDemo(); } finally { setDemoLoading(false); } }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: demoLoading ? "wait" : "pointer", opacity: demoLoading ? 0.75 : 1 }}>{demoLoading ? "Loading..." : "Load Demo Stream"}</motion.button>
           <form onSubmit={async (e) => { e.preventDefault(); const f = fileRef.current?.files?.[0]; if (!f || uploading) return; setUploading(true); try { const fd = new FormData(); fd.append("file", f); fd.append("platform", upPlat); await fetch("/api/v1/logs/upload", { method: "POST", body: fd }); await fetchAll(); } finally { setUploading(false); } }} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <select value={upPlat} onChange={(e) => setUpPlat(e.target.value)} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }}><option value="linux">Linux</option><option value="windows">Windows</option></select>
@@ -318,7 +348,7 @@ export default function App() {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "10px 12px" }}>
-            <input className="mono" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="level:ERROR AND service:auth-service or keyword..." style={{ flex: 1, minWidth: 180, background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px" }} />
+            <input ref={queryRef} className="mono" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Press / to search: level:ERROR AND service:auth-service..." style={{ flex: 1, minWidth: 180, background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px" }} />
             <select value={range} onChange={(e) => { setRange(e.target.value); setZoom(null); }} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px" }}>
               <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="6h">Last 6h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
             </select>
@@ -470,16 +500,34 @@ export default function App() {
               </div>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Custom Detection Rules</div>
-                <form onSubmit={async (e) => { e.preventDefault(); await fetch("/api/v1/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: rTitle, severity: rSev, pattern: rPat }) }); setRTitle(""); setRPat(""); fetchAll(); }} style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
+                <form onSubmit={async (e) => { e.preventDefault(); await fetch("/api/v1/rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: rTitle, severity: rSev, pattern: rPat, mitre_id: rMitre }) }); setRTitle(""); setRPat(""); setRMitre(""); fetchAll(); }} style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
                   <input value={rTitle} onChange={(e) => setRTitle(e.target.value)} placeholder="Rule title" required style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }} />
                   <div style={{ display: "flex", gap: 6 }}>
                     <select value={rSev} onChange={(e) => setRSev(e.target.value)} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }}><option value="critical">CRITICAL</option><option value="high">ERROR</option><option value="medium">WARN</option><option value="low">INFO</option></select>
                     <input value={rPat} onChange={(e) => setRPat(e.target.value)} placeholder="Regex" required style={{ flex: 1, background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }} />
                   </div>
+                  <select value={rMitre} onChange={(e) => setRMitre(e.target.value)} style={{ background: "var(--bg-input)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 8px", fontSize: 11.5 }}>
+                    <option value="">MITRE: Auto-detect from rule</option>
+                    <option value="T1059">T1059 - Command & Scripting</option>
+                    <option value="T1003">T1003 - Credential Dumping</option>
+                    <option value="T1110">T1110 - Brute Force</option>
+                    <option value="T1548">T1548 - Privilege Escalation</option>
+                    <option value="T1078">T1078 - Valid Accounts</option>
+                    <option value="T1595">T1595 - Active Scanning</option>
+                    <option value="T1053">T1053 - Scheduled Task/Job</option>
+                    <option value="T1021">T1021 - Remote Services</option>
+                    <option value="T1098">T1098 - Account Manipulation</option>
+                    <option value="T1562">T1562 - Impair Defenses</option>
+                    <option value="T1190">T1190 - Exploit Public App</option>
+                    <option value="T1071">T1071 - App Layer C2</option>
+                  </select>
                   <button type="submit" style={{ background: "var(--accent-primary)", color: "var(--bg-canvas)", fontWeight: 700, border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>Add Rule</button>
                 </form>
                 {rules.map((r) => (
-                  <div key={r.rule_id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}><span>{r.title}</span><button onClick={async () => { await fetch(`/api/v1/rules/${r.rule_id}`, { method: "DELETE" }); fetchAll(); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 4, cursor: "pointer" }}>x</button></div>
+                  <div key={r.rule_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, fontSize: 12, padding: "3px 0" }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title} {r.mitre_id && <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "rgba(192,132,252,0.16)", color: "#c084fc", marginLeft: 4 }}>{r.mitre_id}</span>}</span>
+                    <button onClick={async () => { await fetch(`/api/v1/rules/${r.rule_id}`, { method: "DELETE" }); fetchAll(); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 4, cursor: "pointer" }}>x</button>
+                  </div>
                 ))}
               </div>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
@@ -500,6 +548,22 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <AnimatePresence>
+        {liveAlert && (
+          <motion.div
+            key="live-alert-toast"
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            style={{ position: "fixed", bottom: exportedFmt ? 56 : 18, left: 18, zIndex: 60, maxWidth: 420, background: "var(--bg-elevated)", color: COL[liveAlert.lvl], border: `1px solid ${COL[liveAlert.lvl]}`, borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", gap: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.45)" }}
+          >
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{liveAlert.title}</span>
+            <button onClick={() => setLiveAlert(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 14, lineHeight: 1 }}>&times;</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {exportedFmt && (

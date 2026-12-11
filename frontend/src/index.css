@@ -5,6 +5,12 @@
   --accent-primary: #38BDF8; --accent-hover: #0EA5E9; --accent-tint: rgba(56,189,248,0.12);
   --level-debug: #64748B; --level-info: #10B981; --level-warn: #F59E0B; --level-error: #EF4444; --level-fatal: #F43F5E;
 }
+[data-theme="light"] {
+  --bg-canvas: #F8FAFC; --bg-surface: #FFFFFF; --bg-elevated: #F1F5F9; --bg-input: #FFFFFF;
+  --border-subtle: #E2E8F0; --border-strong: #CBD5E1;
+  --text-primary: #0F172A; --text-secondary: #334155; --text-muted: #64748B; --text-dim: #94A3B8;
+  --accent-primary: #0284C7; --accent-hover: #0369A1; --accent-tint: rgba(2,132,199,0.12);
+}
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) var(--bg-canvas); }
 body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg-canvas); color: var(--text-primary); font-size: 13.5px; }
 .mono { font-family: 'JetBrains Mono', 'Consolas', monospace; }

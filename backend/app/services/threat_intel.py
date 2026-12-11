@@ -90,6 +90,36 @@ def delete_threat_ip(ip: str) -> bool:
     return cur.rowcount > 0
 
 
+
+_ASN_PREFIXES: list[tuple[str, str, str, str]] = [
+    ("127.0.0.0/8", "LOCAL", "Loopback", "Localhost"),
+    ("10.0.0.0/8", "RFC1918", "Private LAN", "Internal"),
+    ("172.16.0.0/12", "RFC1918", "Private LAN", "Internal"),
+    ("192.168.0.0/16", "RFC1918", "Private LAN", "Internal"),
+    ("192.0.2.0/24", "RFC5737", "TEST-NET-1", "Simulated"),
+    ("198.51.100.0/24", "RFC5737", "TEST-NET-2", "Simulated"),
+    ("203.0.113.0/24", "RFC5737", "TEST-NET-3", "Simulated"),
+    ("185.220.101.0/24", "AS205100", "Tor Exit Relay", "DE / EU"),
+    ("45.155.205.0/24", "AS209588", "High-Risk Hosting", "NL / EU"),
+    ("1.1.1.0/24", "AS13335", "Cloudflare", "Global Anycast"),
+    ("8.8.8.0/24", "AS15169", "Google LLC", "US / Global"),
+    ("8.8.4.0/24", "AS15169", "Google LLC", "US / Global"),
+]
+
+
+def lookup_asn_region(ip: str) -> dict:
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return {"asn": "INVALID", "org": "Invalid IP", "region": "Unknown"}
+    for cidr, asn, org, region in _ASN_PREFIXES:
+        if addr in ipaddress.ip_network(cidr):
+            return {"asn": asn, "org": org, "region": region}
+    if addr.is_private:
+        return {"asn": "PRIVATE", "org": "Private Network", "region": "Internal"}
+    return {"asn": "PUBLIC", "org": "External Network", "region": "Internet"}
+
+
 def classify_ip(ip: str) -> dict:
     clean = ip.strip()
     try:
@@ -110,7 +140,8 @@ def classify_ip(ip: str) -> dict:
             (str(addr),),
         ).fetchone()
 
-    result = {"ip": str(addr), "scope": scope, "is_malicious": bool(row)}
+    asn_info = lookup_asn_region(str(addr))
+    result = {"ip": str(addr), "scope": scope, "is_malicious": bool(row), **asn_info}
     if row:
         result["threat_label"] = row["label"]
         result["threat_severity"] = row["severity"]

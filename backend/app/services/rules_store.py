@@ -3,8 +3,21 @@ from uuid import uuid4
 
 DB_PATH = os.getenv("META_DB_PATH", "logsentinel_meta.db")
 
+def _ensure_rule_columns(c: sqlite3.Connection) -> None:
+    for ddl in (
+        "ALTER TABLE custom_rules ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE custom_rules ADD COLUMN mitre_id TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE custom_rules ADD COLUMN mitre_tactic TEXT NOT NULL DEFAULT ''",
+    ):
+        try:
+            c.execute(ddl)
+        except Exception:
+            pass
+
+
 def _conn() -> sqlite3.Connection:
-    c = sqlite3.connect(DB_PATH)
+    db = globals().get("DB_PATH") or os.getenv("META_DB_PATH", "logsentinel_meta.db")
+    c = sqlite3.connect(db)
     c.row_factory = sqlite3.Row
     c.execute("""
         CREATE TABLE IF NOT EXISTS custom_rules (
@@ -12,18 +25,32 @@ def _conn() -> sqlite3.Connection:
             title TEXT NOT NULL,
             severity TEXT NOT NULL,
             pattern TEXT NOT NULL,
-            threshold INTEGER NOT NULL DEFAULT 1
+            threshold INTEGER NOT NULL DEFAULT 1,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            mitre_id TEXT NOT NULL DEFAULT '',
+            mitre_tactic TEXT NOT NULL DEFAULT ''
         )
     """)
+    _ensure_rule_columns(c)
     return c
 
-def add_rule(title: str, severity: str, pattern: str, threshold: int = 1) -> dict:
+def add_rule(title: str, severity: str, pattern: str, threshold: int = 1, mitre_id: str = "", mitre_tactic: str = "") -> dict:
+    from backend.app.services.mitre_matrix import infer_mitre_mapping
     re.compile(pattern)
     rid = f"RULE-{uuid4().hex[:6].upper()}"
     sev = severity.lower()
+    mid = mitre_id.strip().upper()
+    mtac = mitre_tactic.strip()
+    if not mid:
+        mid, auto_tac = infer_mitre_mapping(title, pattern)
+        if not mtac:
+            mtac = auto_tac
     with _conn() as c:
-        c.execute("INSERT INTO custom_rules (rule_id, title, severity, pattern, threshold) VALUES (?, ?, ?, ?, ?)", (rid, title, sev, pattern, threshold))
-    return {"rule_id": rid, "title": title, "severity": sev, "pattern": pattern, "threshold": threshold}
+        c.execute(
+            "INSERT INTO custom_rules (rule_id, title, severity, pattern, threshold, enabled, mitre_id, mitre_tactic) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
+            (rid, title, sev, pattern, threshold, mid, mtac),
+        )
+    return {"rule_id": rid, "title": title, "severity": sev, "pattern": pattern, "threshold": threshold, "enabled": True, "mitre_id": mid, "mitre_tactic": mtac}
 
 def list_rules() -> list[dict]:
     with _conn() as c:
@@ -94,9 +121,16 @@ _orig_list_rules = list_rules
 
 
 def list_rules() -> list[dict]:
+    from backend.app.services.mitre_matrix import infer_mitre_mapping
     out = []
     for r in _orig_list_rules():
         d = dict(r)
         d["enabled"] = bool(d.get("enabled", 1))
+        if not d.get("mitre_id"):
+            mid, mtac = infer_mitre_mapping(str(d.get("title", "")), str(d.get("pattern", "")))
+            d["mitre_id"] = mid
+            d["mitre_tactic"] = mtac
+        else:
+            d.setdefault("mitre_tactic", "")
         out.append(d)
     return out

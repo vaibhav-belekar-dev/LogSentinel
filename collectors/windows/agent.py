@@ -16,8 +16,12 @@ def ensure_registered(server: str, host: str) -> dict:
     print(f"Registered agent: {cfg['agent_id']}")
     return cfg
 
-def fetch_win_events(log_name: str, count: int) -> list[dict]:
-    ps = f"Get-WinEvent -LogName '{log_name}' -MaxEvents {count} | Select-Object Id, TimeCreated, LevelDisplayName, ProviderName, Message | ConvertTo-Json -Compress"
+def fetch_win_events(log_name: str, count: int, event_ids: list[int] | None = None) -> list[dict]:
+    if event_ids:
+        ids_str = ",".join(str(int(i)) for i in event_ids)
+        ps = f"Get-WinEvent -FilterHashtable @{{LogName='{log_name}';Id=@({ids_str})}} -MaxEvents {count} | Select-Object Id, TimeCreated, LevelDisplayName, ProviderName, Message | ConvertTo-Json -Compress"
+    else:
+        ps = f"Get-WinEvent -LogName '{log_name}' -MaxEvents {count} | Select-Object Id, TimeCreated, LevelDisplayName, ProviderName, Message | ConvertTo-Json -Compress"
     out = subprocess.check_output(["powershell", "-NoProfile", "-Command", ps], text=True, errors="replace").strip()
     if not out:
         return []
@@ -62,12 +66,19 @@ def main() -> None:
     p.add_argument("--log", default="System")
     p.add_argument("--count", type=int, default=5)
     p.add_argument("--interval", type=int, default=0)
+    p.add_argument("--event-ids", default="", help="Comma-separated Windows Event IDs (e.g. 4625,4624,4672)")
     args = p.parse_args()
+    event_ids = [int(x.strip()) for x in args.event_ids.split(",") if x.strip().isdigit()] if args.event_ids else None
     host = socket.gethostname()
     cfg = ensure_registered(args.server, host)
     buffer: list[dict] = []
+    seen_keys: set[str] = set()
     while True:
-        buffer.extend(to_normalized(e, args.log, host, cfg["agent_id"]) for e in fetch_win_events(args.log, args.count))
+        for e in fetch_win_events(args.log, args.count, event_ids):
+            k = f"{e.get('Id')}:{e.get('TimeCreated')}"
+            if k not in seen_keys:
+                seen_keys.add(k)
+                buffer.append(to_normalized(e, args.log, host, cfg["agent_id"]))
         try:
             r = httpx.post(f"{args.server}/api/v1/events/ingest", json={"events": buffer}, headers={"X-API-Key": cfg["api_key"]}, timeout=10.0)
             r.raise_for_status()
