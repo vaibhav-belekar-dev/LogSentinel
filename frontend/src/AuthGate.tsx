@@ -71,6 +71,9 @@ interface ThreatIpItem {
 interface LookupResult {
   ip: string;
   scope: string;
+  asn?: string;
+  org?: string;
+  region?: string;
   is_malicious: boolean;
   threat_label?: string;
   threat_severity?: string;
@@ -140,6 +143,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [testPattern, setTestPattern] = useState("Failed password.*root");
   const [testSamples, setTestSamples] = useState("sshd[101]: Failed password for invalid user root from 185.220.101.5\nsystemd[1]: Started session");
   const [testResult, setTestResult] = useState("");
+  const [sigmaText, setSigmaText] = useState("");
+  const [sigmaMsg, setSigmaMsg] = useState("");
+  const [activePlaybook, setActivePlaybook] = useState<{ key: string; data: any } | null>(null);
+  const [keepDays, setKeepDays] = useState(30);
+  const [opsMsg, setOpsMsg] = useState("");
 
   // Audit Log Modal State
   const [showAudit, setShowAudit] = useState(false);
@@ -328,6 +336,24 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       return;
     }
     setTestResult(`Matched ${data.matched_count} of ${data.total_tested} lines.`);
+  }
+
+  async function handleImportSigma(e: FormEvent) {
+    e.preventDefault();
+    setSigmaMsg("");
+    const res = await fetch("/api/v1/rules/import-sigma", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: sigmaText }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSigmaMsg(data.detail || "Sigma import failed");
+      return;
+    }
+    setSigmaMsg(`Imported ${data.imported || 0} rule(s).`);
+    setSigmaText("");
+    loadRules().catch(() => {});
   }
 
   async function handleToggleRule(ruleId: string, nextEnabled: boolean) {
@@ -749,15 +775,20 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             </form>
 
             {lookupRes && (
-              <div style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", marginBottom: "14px", fontSize: "12px" }}>
-                <strong>{lookupRes.ip}</strong> | Scope: <span style={{ color: "#38bdf8" }}>{lookupRes.scope}</span> |{" "}
-                {lookupRes.is_malicious ? (
-                  <span style={{ color: "#f87171", fontWeight: 700 }}>
-                    MALICIOUS ({lookupRes.threat_severity}: {lookupRes.threat_label})
-                  </span>
-                ) : (
-                  <span style={{ color: "#34d399" }}>No watchlist hit</span>
-                )}
+              <div style={{ background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "8px", padding: "10px 12px", marginBottom: "14px", fontSize: "12px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div>
+                  <strong>{lookupRes.ip}</strong> | Scope: <span style={{ color: "#38bdf8" }}>{lookupRes.scope}</span> |{" "}
+                  {lookupRes.is_malicious ? (
+                    <span style={{ color: "#f87171", fontWeight: 700 }}>
+                      MALICIOUS ({lookupRes.threat_severity}: {lookupRes.threat_label})
+                    </span>
+                  ) : (
+                    <span style={{ color: "#34d399" }}>No watchlist hit</span>
+                  )}
+                </div>
+                <div style={{ fontSize: "11px", color: "#94a3b8" }}>
+                  ASN: <span style={{ color: "#cbd5e1" }}>{lookupRes.asn || "-"}</span> | Org: <span style={{ color: "#cbd5e1" }}>{lookupRes.org || "-"}</span> | Region: <span style={{ color: "#cbd5e1" }}>{lookupRes.region || "-"}</span>
+                </div>
               </div>
             )}
 
@@ -921,7 +952,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                           {inc.severity || "HIGH"} {inc.mitre_id ? `| ${inc.mitre_id}` : ""}
                         </span>
                       </div>
-                      <div style={{ display: "grid", gridTemplateColumns: "135px 1fr auto", gap: "8px", alignItems: "center" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "125px 1fr auto auto auto", gap: "6px", alignItems: "center" }}>
                         <select
                           value={edit.status}
                           onChange={(e) => setTriageEdits({ ...triageEdits, [key]: { ...edit, status: e.target.value } })}
@@ -938,12 +969,39 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                           style={{ background: "#111827", border: "1px solid #334155", borderRadius: "6px", padding: "6px 9px", color: "#f8fafc", fontSize: "12px" }}
                         />
                         <button
+                          type="button"
+                          onClick={async () => {
+                            if (activePlaybook?.key === key) { setActivePlaybook(null); return; }
+                            const mid = encodeURIComponent(String(inc.mitre_id || ""));
+                            const r = await fetch(`/api/v1/playbooks?mitre_id=${mid}`);
+                            if (r.ok) { const d = await r.json(); setActivePlaybook({ key, data: d.playbook }); }
+                          }}
+                          style={{ background: "#1e293b", color: "#c084fc", border: "1px solid #334155", borderRadius: "6px", padding: "6px 10px", fontSize: "11px", fontWeight: 600, cursor: "pointer" }}
+                        >
+                          {activePlaybook?.key === key ? "Hide Playbook" : "Playbook"}
+                        </button>
+                        <a
+                          href={`/api/v1/incidents/${encodeURIComponent(key)}/bundle`}
+                          download={`incident-${key}-bundle.json`}
+                          style={{ background: "#1e293b", color: "#38bdf8", border: "1px solid #334155", borderRadius: "6px", padding: "6px 10px", fontSize: "11px", fontWeight: 600, textDecoration: "none" }}
+                        >
+                          Bundle
+                        </a>
+                        <button
                           onClick={() => saveTriage(key)}
                           style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
                         >
                           Save
                         </button>
                       </div>
+                      {activePlaybook?.key === key && activePlaybook.data && (
+                        <div style={{ marginTop: "8px", padding: "8px 10px", background: "#111827", border: "1px solid #334155", borderRadius: "6px", fontSize: "11.5px", color: "#cbd5e1" }}>
+                          <div style={{ fontWeight: 700, color: "#c084fc", marginBottom: "4px" }}>{activePlaybook.data.title} ({activePlaybook.data.mitre_id})</div>
+                          <div><b>Containment:</b> {(activePlaybook.data.containment || []).join(" | ")}</div>
+                          <div><b>Investigation:</b> {(activePlaybook.data.investigation || []).join(" | ")}</div>
+                          <div><b>Remediation:</b> {(activePlaybook.data.remediation || []).join(" | ")}</div>
+                        </div>
+                      )}
                       {inc.updated_by && (
                         <div style={{ marginTop: "6px", fontSize: "11px", color: "#64748b" }}>
                           Last updated by {inc.updated_by}
@@ -1043,8 +1101,73 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                     </div>
                   ))}
                 </div>
+                <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid #1e293b" }}>
+                  <div style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1", marginBottom: "8px" }}>Operations: Retention & Shift Digest</div>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                    <input type="number" min={1} value={keepDays} onChange={(e) => setKeepDays(Number(e.target.value) || 30)} style={{ width: "68px", background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "5px 8px", color: "#f8fafc", fontSize: "12px" }} />
+                    <button type="button" onClick={async () => { const r = await fetch("/api/v1/retention/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keep_days: keepDays, dry_run: true }) }); const d = await r.json(); setOpsMsg(`Dry run: ${d.expired?.length || 0} expired index(es).`); }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", cursor: "pointer" }}>Dry Run</button>
+                    <button type="button" onClick={async () => { const r = await fetch("/api/v1/retention/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keep_days: keepDays, dry_run: false }) }); const d = await r.json(); setOpsMsg(`Pruned ${d.deleted?.length || 0} expired index(es).`); }} style={{ background: "#ef4444", color: "#fff", border: "none", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", fontWeight: 600, cursor: "pointer" }}>Prune Old</button>
+                    <button type="button" onClick={async () => { const r = await fetch("/api/v1/reports/digest", { method: "POST" }); const d = await r.json(); setOpsMsg(`Digest sent to ${d.sent}/${d.configured} webhook(s).`); }} style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", fontWeight: 600, cursor: "pointer" }}>Send Digest</button>
+                  </div>
+                  {opsMsg && <div style={{ fontSize: "11.5px", color: "#93c5fd", marginTop: "6px" }}>{opsMsg}</div>}
+                </div>
               </div>
             )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showRules && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.65)", display: "grid", placeItems: "center", padding: "16px", fontFamily: "system-ui, sans-serif" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }} transition={{ duration: 0.16, ease: EASE_OUT }} style={{ width: "100%", maxWidth: "660px", maxHeight: "88vh", overflowY: "auto", background: "#111827", border: "1px solid #1e293b", borderRadius: "12px", padding: "22px", color: "#e2e8f0" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+                <div style={{ fontWeight: 700, fontSize: "16px" }}>Detection Rules & Sigma Import/Export</div>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <a href="/api/v1/rules/export?fmt=yaml" download="logsentinel-rules.yml" style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "6px", padding: "4px 10px", color: "#38bdf8", fontSize: "11px", fontWeight: 600, textDecoration: "none" }}>Export YAML</a>
+                  <a href="/api/v1/rules/export?fmt=json" download="logsentinel-rules.json" style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "6px", padding: "4px 10px", color: "#cbd5e1", fontSize: "11px", fontWeight: 600, textDecoration: "none" }}>Export JSON</a>
+                  <button onClick={() => setShowRules(false)} style={{ background: "transparent", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: "18px", lineHeight: 1 }}>&times;</button>
+                </div>
+              </div>
+
+              <form onSubmit={handleTestPattern} style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "14px", paddingBottom: "12px", borderBottom: "1px solid #1e293b" }}>
+                <div style={{ fontSize: "12px", fontWeight: 600, color: "#94a3b8" }}>Regex Tester</div>
+                <input value={testPattern} onChange={(e) => setTestPattern(e.target.value)} placeholder="Regex pattern" required style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "12px", fontFamily: "monospace" }} />
+                <textarea rows={2} value={testSamples} onChange={(e) => setTestSamples(e.target.value)} placeholder="Sample log lines..." style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "11px", fontFamily: "monospace" }} />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: "12px", color: "#93c5fd" }}>{testResult}</span>
+                  <button type="submit" style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>Test Regex</button>
+                </div>
+              </form>
+
+              {(!authRequired || user?.role === "admin") && (
+                <form onSubmit={handleImportSigma} style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "14px", paddingBottom: "12px", borderBottom: "1px solid #1e293b" }}>
+                  <div style={{ fontSize: "12px", fontWeight: 600, color: "#f472b6" }}>Import Sigma Rule (YAML / JSON)</div>
+                  <textarea rows={4} value={sigmaText} onChange={(e) => setSigmaText(e.target.value)} placeholder={"title: Suspicious Encoded PowerShell\nlevel: critical\ntags:\n  - attack.t1059\ndetection:\n  selection:\n    CommandLine|contains: [-enc, DownloadString]"} required style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "7px 9px", color: "#f8fafc", fontSize: "11px", fontFamily: "monospace" }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "12px", color: "#34d399" }}>{sigmaMsg}</span>
+                    <button type="submit" style={{ background: "#ec4899", color: "#fff", border: "none", borderRadius: "6px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>Import Sigma</button>
+                  </div>
+                </form>
+              )}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                {rulesList.map((r: any) => (
+                  <div key={r.rule_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0b0f17", border: "1px solid #1e293b", borderRadius: "6px", padding: "7px 10px", fontSize: "12px", opacity: r.enabled === false ? 0.55 : 1 }}>
+                    <div>
+                      <strong>{r.title}</strong>{" "}
+                      <span style={{ fontSize: "10px", color: "#fbbf24" }}>[{String(r.severity || "high").toUpperCase()}]</span>{" "}
+                      {r.mitre_id && <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "4px", background: "rgba(192,132,252,0.16)", color: "#c084fc" }}>{r.mitre_id}</span>}
+                    </div>
+                    {(!authRequired || user?.role === "admin") && (
+                      <button onClick={() => handleToggleRule(r.rule_id, r.enabled === false)} style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "5px", color: r.enabled === false ? "#34d399" : "#94a3b8", cursor: "pointer", padding: "3px 8px", fontSize: "11px" }}>
+                        {r.enabled === false ? "Enable" : "Disable"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </motion.div>
           </motion.div>
         )}

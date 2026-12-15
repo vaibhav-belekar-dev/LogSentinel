@@ -38,3 +38,9 @@
 - **MITRE Rule Mapping & Live Alerting:** Added `mitre_matrix.py` (`GET /api/v1/mitre/matrix`), automatic ATT&CK technique inference on custom rules (`rules_store.py`, `correlator.py`), MITRE selector & rule badges in the UI, and Live Tail `ERROR`/`FATAL` alert toasts.
 - **Threat Intel ASN/Region & Collector Upgrades:** Added offline CIDR ASN/region enrichment (`lookup_asn_region` in `threat_intel.py`), `--journald`/`--unit` support in `collectors/linux/agent.py`, and `--event-ids` filtering + deduplication in `collectors/windows/agent.py`.
 - **Keyboard Shortcuts, Persisted Layout & Theme Toggle:** Added `/` (focus query), `L` (toggle Live Tail), `Esc` (close inspector), `localStorage` persistence for sidebar/grid/chart/theme, and a Dark/Light theme toggle.
+
+## v2.7.0 (Current)
+- **Sigma Rule Import & Export:** Added zero-dependency `sigma_importer.py` (`POST /api/v1/rules/import-sigma`, `GET /api/v1/rules/export`) with MITRE ATT&CK tag mapping and full Rules/Sigma modal UI (`AuthGate.tsx`).
+- **Incident Playbooks & Evidence Bundles:** Added MITRE-mapped SOC response playbooks (`playbook_store.py`, `GET /api/v1/playbooks`, `GET /api/v1/incidents/{id}/bundle`) with inline Playbook & Bundle download in the Triage modal.
+- **Index Retention & Shift-Report Digests:** Added `retention.py` (`POST /api/v1/retention/run` dry-run/prune for `logs-*` indices) and `POST /api/v1/reports/digest` webhook summaries in the Admin Operations panel.
+- **Threat Intel & ASN UI Upgrade:** Surfaced ASN, organization, region, and malicious watchlist badges directly in the **Intel** modal and **Log Detail Inspector**.

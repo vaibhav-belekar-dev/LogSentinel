@@ -22,6 +22,9 @@ from backend.app.services.rules_store import test_rule_pattern,  toggle_rule,  a
 from backend.app.services.webhook_store import add_webhook, delete_webhook, dispatch_alert, list_webhooks, notify_incidents
 from backend.app.services.correlator import correlate_events
 from backend.app.services.mitre_matrix import build_mitre_matrix
+from backend.app.services.sigma_importer import export_rules_yaml, parse_sigma_bundle
+from backend.app.services.playbook_store import PLAYBOOKS, build_evidence_bundle, get_playbook
+from backend.app.services.retention import apply_retention
 from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -329,6 +332,70 @@ async def get_incidents() -> dict:
     return {"count": len(inc), "incidents": inc}
 
 
+@app.get("/api/v1/playbooks")
+async def api_get_playbooks(mitre_id: str = "") -> dict:
+    if mitre_id.strip():
+        return {"playbook": get_playbook(mitre_id)}
+    return {"playbooks": list(PLAYBOOKS.values())}
+
+
+@app.get("/api/v1/incidents/{incident_id}/bundle")
+async def api_incident_bundle(incident_id: str):
+    import json as _json
+    try:
+        evs = await search_events(limit=500)
+    except Exception:
+        evs = []
+    inc_list = correlate_events(evs, custom_rules=list_rules())
+    inc = next((i for i in inc_list if i.get("incident_id") == incident_id), None)
+    if not inc:
+        inc = {"incident_id": incident_id, "title": incident_id, "severity": "high", "stages": [], "mitre": [], "event_count": 0}
+    triage = get_triage_map().get(incident_id)
+    bundle = build_evidence_bundle(inc, triage, evs[:100], list_threat_ips())
+    return PlainTextResponse(
+        _json.dumps(bundle, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f"attachment; filename=incident-{incident_id}-bundle.json"},
+    )
+
+
+@app.post("/api/v1/retention/run")
+async def api_run_retention(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    keep_days = int(payload.get("keep_days", 30))
+    dry_run = bool(payload.get("dry_run", True))
+    try:
+        res = await apply_retention(keep_days=keep_days, dry_run=dry_run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        res = {"keep_days": keep_days, "dry_run": dry_run, "expired": [], "deleted": [], "note": "OpenSearch unreachable"}
+    record_audit(admin["username"], "retention_run", f"keep_days={keep_days}", f"dry_run={dry_run}, deleted={len(res.get('deleted', []))}")
+    return res
+
+
+@app.post("/api/v1/reports/digest")
+async def api_send_digest(admin: dict = Depends(require_admin)) -> dict:
+    try:
+        evs = await search_events(limit=500)
+    except Exception:
+        evs = []
+    inc = correlate_events(evs, custom_rules=list_rules())
+    webhooks = list_webhooks()
+    sent = 0
+    summary_text = (
+        f"LogSentinel Shift Digest: {len(evs)} events analyzed | "
+        f"{len(inc)} correlated incidents | {len(list_agents())} registered agents"
+    )
+    for wh in webhooks:
+        try:
+            await dispatch_alert(wh["url"], {"title": "LogSentinel Shift Digest", "severity": "info", "message": summary_text})
+            sent += 1
+        except Exception:
+            pass
+    record_audit(admin["username"], "digest_sent", f"{sent}/{len(webhooks)}_webhooks", summary_text)
+    return {"sent": sent, "configured": len(webhooks), "summary": summary_text}
+
+
 @app.get("/api/v1/mitre/matrix")
 async def api_mitre_matrix() -> dict:
     try:
@@ -368,6 +435,40 @@ class RuleCreate(BaseModel):
 async def api_list_rules() -> dict:
     items = list_rules()
     return {"count": len(items), "rules": items}
+
+
+@app.get("/api/v1/rules/export")
+async def api_export_rules(fmt: str = "yaml"):
+    items = list_rules()
+    if fmt.lower() == "json":
+        return {"count": len(items), "rules": items}
+    return PlainTextResponse(
+        export_rules_yaml(items),
+        media_type="text/yaml",
+        headers={"Content-Disposition": "attachment; filename=logsentinel-rules.yml"},
+    )
+
+
+@app.post("/api/v1/rules/import-sigma")
+async def api_import_sigma(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    raw = str(payload.get("content", "")).strip()
+    try:
+        parsed = parse_sigma_bundle(raw)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid Sigma rule: {exc}") from exc
+    created = [
+        add_rule(
+            item["title"],
+            item["severity"],
+            item["pattern"],
+            item["threshold"],
+            item.get("mitre_id", ""),
+            item.get("mitre_tactic", ""),
+        )
+        for item in parsed
+    ]
+    record_audit(admin["username"], "sigma_imported", f"{len(created)}_rules", created[0]["title"] if created else "")
+    return {"imported": len(created), "rules": created}
 
 @app.post("/api/v1/rules")
 async def api_add_rule(req: RuleCreate, _: dict = Depends(require_admin)) -> dict:

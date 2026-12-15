@@ -112,6 +112,7 @@ export default function App() {
   const [copiedJson, setCopiedJson] = useState(false);
   const [exportedFmt, setExportedFmt] = useState<"json" | "csv" | null>(null);
   const [liveAlert, setLiveAlert] = useState<{ title: string; lvl: Lvl } | null>(null);
+  const [ipIntel, setIpIntel] = useState<{ ip: string; scope?: string; asn?: string; org?: string; region?: string; is_malicious?: boolean; threat_label?: string; threat_severity?: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -133,6 +134,16 @@ export default function App() {
     fetch("/api/v1/config").then(r => r.json()).then(c => { if (c.default_mode === "windows" || c.default_mode === "linux") { setPlatMode(c.default_mode); setUpPlat(c.default_mode); } }).catch(() => {});
     fetchAll();
   }, []);
+  useEffect(() => {
+    const ip = selected && "source_ip" in selected ? selected.source_ip : "";
+    if (!ip) { setIpIntel(null); return; }
+    let cancelled = false;
+    fetch(`/api/v1/intel/lookup?ip=${encodeURIComponent(ip)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled) setIpIntel(d); })
+      .catch(() => { if (!cancelled) setIpIntel(null); });
+    return () => { cancelled = true; };
+  }, [selected]);
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     try { localStorage.setItem("ls_theme", theme); } catch {}
@@ -609,6 +620,19 @@ export default function App() {
                 {"_svc" in selected && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`service:${selected._svc}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter Service: {selected._svc}</motion.button>}
                 {"source_ip" in selected && selected.source_ip && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`ip:${selected.source_ip}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter IP: {selected.source_ip}</motion.button>}
               </div>
+              {ipIntel && (
+                <div style={{ background: "var(--bg-canvas)", border: `1px solid ${ipIntel.is_malicious ? "#ef4444" : "var(--border-subtle)"}`, borderRadius: 7, padding: "8px 10px", fontSize: 11.5, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                  <strong className="mono">{ipIntel.ip}</strong>
+                  <span style={{ color: "var(--accent-primary)" }}>{ipIntel.scope}</span>
+                  <span>ASN: {ipIntel.asn || "-"}</span>
+                  <span>{ipIntel.org || "-"} ({ipIntel.region || "-"})</span>
+                  {ipIntel.is_malicious && (
+                    <span style={{ color: "#f87171", fontWeight: 700 }}>
+                      MALICIOUS ({ipIntel.threat_severity}: {ipIntel.threat_label})
+                    </span>
+                  )}
+                </div>
+              )}
               <pre className="mono" style={{ flex: 1, margin: 0, padding: 12, background: "var(--bg-canvas)", border: "1px solid var(--border-subtle)", borderRadius: 7, overflow: "auto", fontSize: 12, color: "var(--text-secondary)" }}>
                 {JSON.stringify(selected, null, 2)}
               </pre>
