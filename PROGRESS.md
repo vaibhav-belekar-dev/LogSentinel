@@ -50,3 +50,9 @@
 - **Event Deduplication & Noise Suppression:** Added `dedup.py` (`GET /api/v1/events/dedup`) and the **Dedup: ON/OFF** toggle in the Log Stream table with `xN` repeat badges.
 - **Metadata Backup & Restore:** Added `backup_store.py` (`GET /api/v1/admin/backup`, `POST /api/v1/admin/backup/restore`) with Export/Restore JSON buttons in Admin Operations.
 - **Scheduled Retention & Digest Config:** Added `scheduler.py` (`GET/PUT /api/v1/admin/scheduler`, `POST /api/v1/admin/scheduler/run`) with Auto-Retain and Auto-Digest controls in Admin Operations.
+
+## v2.9.0 (Current)
+- **Alert Suppression & Maintenance Windows:** Added `suppression_store.py` (`GET/POST/DELETE /api/v1/suppressions`) to silence noisy hosts, IPs, rules, or keywords, with inline **Silence** controls in Admin Operations.
+- **Printable Incident HTML Report:** Added `report_html.py` (`GET /api/v1/reports/html`) generating a standalone printable SOC shift & incident report.
+- **Live System Diagnostics & Metrics:** Added `GET /api/v1/admin/metrics` exposing uptime, SQLite DB size, WS clients, and resource counts.
+- **Webhook Delivery Log:** Added `webhook_deliveries` tracking (`record_delivery`, `list_deliveries`, `GET /api/v1/webhooks/deliveries`) and cleaned up alert formatting.

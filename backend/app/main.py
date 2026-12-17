@@ -29,6 +29,11 @@ from backend.app.services.host_risk import build_host_risk_inventory
 from backend.app.services.dedup import deduplicate_events
 from backend.app.services.backup_store import export_metadata_backup, restore_metadata_backup
 from backend.app.services.scheduler import get_scheduler_config, mark_job_run, update_scheduler_config
+from backend.app.services.suppression_store import add_suppression, delete_suppression, filter_suppressed_incidents, list_suppressions
+from backend.app.services.report_html import build_html_report
+from backend.app.services.webhook_store import list_deliveries
+import time as _time
+_START_TS = _time.time()
 from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -461,6 +466,75 @@ async def api_run_scheduler(admin: dict = Depends(require_admin)) -> dict:
         mark_job_run("digest")
     record_audit(admin["username"], "scheduler_run", "manual", str(list(results.keys())))
     return {"ran": list(results.keys()), "results": results, "config": get_scheduler_config()}
+
+
+@app.get("/api/v1/suppressions")
+async def api_list_suppressions(_: dict = Depends(get_current_user)) -> dict:
+    items = list_suppressions()
+    return {"count": len(items), "suppressions": items}
+
+
+@app.post("/api/v1/suppressions")
+async def api_add_suppression(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    try:
+        item = add_suppression(
+            scope=str(payload.get("scope", "keyword")),
+            value=str(payload.get("value", "")),
+            reason=str(payload.get("reason", "")),
+            expires_at=str(payload.get("expires_at", "")),
+            created_by=admin["username"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record_audit(admin["username"], "suppression_added", item["suppression_id"], f"{item['scope']}={item['value']}")
+    return item
+
+
+@app.delete("/api/v1/suppressions/{suppression_id}")
+async def api_delete_suppression(suppression_id: str, admin: dict = Depends(require_admin)) -> dict:
+    ok = delete_suppression(suppression_id)
+    record_audit(admin["username"], "suppression_deleted", suppression_id, f"deleted={ok}")
+    return {"deleted": ok}
+
+
+@app.get("/api/v1/reports/html")
+async def api_html_report():
+    try:
+        evs = await search_events(limit=500)
+    except Exception:
+        evs = []
+    raw_inc = correlate_events(evs, custom_rules=list_rules())
+    inc, _ = filter_suppressed_incidents(raw_inc)
+    agents = list_agents()
+    hosts = build_host_risk_inventory(evs, inc, agents, list_threat_ips())
+    html_doc = build_html_report(evs, inc, hosts, agents)
+    return PlainTextResponse(
+        html_doc,
+        media_type="text/html",
+        headers={"Content-Disposition": "attachment; filename=logsentinel-soc-report.html"},
+    )
+
+
+@app.get("/api/v1/admin/metrics")
+async def api_admin_metrics(_: dict = Depends(require_admin)) -> dict:
+    db_file = Path(os.getenv("META_DB_PATH", "logsentinel_meta.db"))
+    db_bytes = db_file.stat().st_size if db_file.exists() else 0
+    return {
+        "uptime_sec": round(_time.time() - _START_TS, 1),
+        "meta_db_kb": round(db_bytes / 1024.0, 1),
+        "rules_count": len(list_rules()),
+        "agents_count": len(list_agents()),
+        "webhooks_count": len(list_webhooks()),
+        "suppressions_count": len(list_suppressions()),
+        "threat_ips_count": len(list_threat_ips()),
+        "ws_clients": len(getattr(ws_manager, "active", [])),
+    }
+
+
+@app.get("/api/v1/webhooks/deliveries")
+async def api_webhook_deliveries(limit: int = 50, _: dict = Depends(require_admin)) -> dict:
+    items = list_deliveries(limit=limit)
+    return {"count": len(items), "deliveries": items}
 
 
 @app.get("/api/v1/mitre/matrix")

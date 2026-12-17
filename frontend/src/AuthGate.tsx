@@ -151,6 +151,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [schedRet, setSchedRet] = useState(false);
   const [schedDig, setSchedDig] = useState(false);
   const [schedHours, setSchedHours] = useState(24);
+  const [supVal, setSupVal] = useState("");
+  const [supScope, setSupScope] = useState("host");
+  const [supList, setSupList] = useState<{ suppression_id: string; scope: string; value: string }[]>([]);
+  const [metricsText, setMetricsText] = useState("");
+  const [deliveries, setDeliveries] = useState<{ delivery_id: string; title: string; status_code: number; ok: boolean }[]>([]);
 
   // Audit Log Modal State
   const [showAudit, setShowAudit] = useState(false);
@@ -1142,6 +1147,51 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                       setOpsMsg(r.ok ? `Ran: ${(d.ran || []).join(", ") || "none enabled"}` : "Run failed");
                     }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Run Now</button>
                   </div>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "8px" }}>
+                    <a href="/api/v1/reports/html" download="logsentinel-soc-report.html" style={{ background: "#1e293b", color: "#34d399", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", fontWeight: 600, textDecoration: "none" }}>HTML Report</a>
+                    <button type="button" onClick={async () => {
+                      const r = await fetch("/api/v1/admin/metrics");
+                      if (r.ok) { const d = await r.json(); setMetricsText(`Uptime: ${d.uptime_sec}s | DB: ${d.meta_db_kb}KB | Rules: ${d.rules_count} | Agents: ${d.agents_count} | Suppressions: ${d.suppressions_count}`); }
+                    }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Metrics</button>
+                    <button type="button" onClick={async () => {
+                      const r = await fetch("/api/v1/webhooks/deliveries?limit=5");
+                      if (r.ok) { const d = await r.json(); setDeliveries(d.deliveries || []); }
+                    }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Deliveries</button>
+                  </div>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center", marginTop: "8px" }}>
+                    <select value={supScope} onChange={(e) => setSupScope(e.target.value)} style={{ background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "4px 6px", color: "#f8fafc", fontSize: "11px" }}>
+                      <option value="host">host</option>
+                      <option value="ip">ip</option>
+                      <option value="rule">rule</option>
+                      <option value="keyword">keyword</option>
+                    </select>
+                    <input value={supVal} onChange={(e) => setSupVal(e.target.value)} placeholder="Suppress value..." style={{ flex: 1, background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "4px 8px", color: "#f8fafc", fontSize: "11px" }} />
+                    <button type="button" onClick={async () => {
+                      if (!supVal.trim()) return;
+                      const r = await fetch("/api/v1/suppressions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope: supScope, value: supVal.trim() }) });
+                      if (r.ok) {
+                        setSupVal("");
+                        const lr = await fetch("/api/v1/suppressions");
+                        if (lr.ok) { const ld = await lr.json(); setSupList(ld.suppressions || []); }
+                        setOpsMsg("Suppression added.");
+                      }
+                    }} style={{ background: "#f59e0b", color: "#0b0f17", border: "none", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>Silence</button>
+                  </div>
+                  {metricsText && <div style={{ fontSize: "11px", color: "#34d399", marginTop: "6px" }}>{metricsText}</div>}
+                  {deliveries.length > 0 && (
+                    <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "6px" }}>
+                      {deliveries.map((d) => <div key={d.delivery_id}>{d.ok ? "OK" : "FAIL"} ({d.status_code}) - {d.title}</div>)}
+                    </div>
+                  )}
+                  {supList.length > 0 && (
+                    <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", marginTop: "6px" }}>
+                      {supList.map((s) => (
+                        <span key={s.suppression_id} style={{ fontSize: "10.5px", padding: "2px 6px", borderRadius: "4px", background: "#0b0f17", border: "1px solid #334155", color: "#fbbf24" }}>
+                          {s.scope}:{s.value} <button type="button" onClick={async () => { await fetch(`/api/v1/suppressions/${s.suppression_id}`, { method: "DELETE" }); setSupList((prev) => prev.filter((x) => x.suppression_id !== s.suppression_id)); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", padding: 0 }}>x</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {opsMsg && <div style={{ fontSize: "11.5px", color: "#93c5fd", marginTop: "6px" }}>{opsMsg}</div>}
                 </div>
               </div>

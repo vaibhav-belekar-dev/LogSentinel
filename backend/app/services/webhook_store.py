@@ -37,6 +37,7 @@ async def dispatch_alert(url: str, title: str, severity: str, details: str = "")
     msg = f"[LogSentinel {severity.upper()}] {title}" + (f" — {details}" if details else "")
     async with httpx.AsyncClient(timeout=4.0) as client:
         resp = await client.post(url, json={"content": msg, "text": msg, "severity": severity, "title": title})
+        record_delivery(url, title, severity, resp.status_code, 200 <= resp.status_code < 300)
         return resp.status_code
 
 _SEV_RANK = {"critical": 3, "high": 2, "medium": 1, "low": 0}
@@ -66,3 +67,51 @@ async def notify_incidents(incidents: list[dict], sender=None) -> int:
         if matched_any:
             _NOTIFIED_IDS.add(iid)
     return sent
+
+
+def _deliv_conn() -> sqlite3.Connection:
+    db = globals().get("DB_PATH") or os.getenv("META_DB_PATH", "logsentinel_meta.db")
+    c = sqlite3.connect(db)
+    c.row_factory = sqlite3.Row
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS webhook_deliveries (
+            delivery_id TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            title TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            status_code INTEGER NOT NULL,
+            ok INTEGER NOT NULL,
+            error TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    c.commit()
+    return c
+
+
+def record_delivery(url: str, title: str, severity: str, status_code: int, ok: bool, error: str = "") -> None:
+    from datetime import datetime, timezone
+    did = f"DLV-{uuid4().hex[:8].upper()}"
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        with _deliv_conn() as c:
+            c.execute(
+                "INSERT INTO webhook_deliveries (delivery_id, url, title, severity, status_code, ok, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (did, url, title, severity, int(status_code), 1 if ok else 0, error[:200], now),
+            )
+            c.commit()
+    except Exception:
+        pass
+
+
+def list_deliveries(limit: int = 50) -> list[dict]:
+    with _deliv_conn() as c:
+        rows = c.execute("SELECT * FROM webhook_deliveries ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["ok"] = bool(d.get("ok"))
+        out.append(d)
+    return out
