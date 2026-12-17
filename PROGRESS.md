@@ -44,3 +44,9 @@
 - **Incident Playbooks & Evidence Bundles:** Added MITRE-mapped SOC response playbooks (`playbook_store.py`, `GET /api/v1/playbooks`, `GET /api/v1/incidents/{id}/bundle`) with inline Playbook & Bundle download in the Triage modal.
 - **Index Retention & Shift-Report Digests:** Added `retention.py` (`POST /api/v1/retention/run` dry-run/prune for `logs-*` indices) and `POST /api/v1/reports/digest` webhook summaries in the Admin Operations panel.
 - **Threat Intel & ASN UI Upgrade:** Surfaced ASN, organization, region, and malicious watchlist badges directly in the **Intel** modal and **Log Detail Inspector**.
+
+## v2.8.0 (Current)
+- **Asset Inventory & Host Risk Scores:** Added `host_risk.py` (`GET /api/v1/hosts`) scoring hosts 0-100 across incidents, critical/error volume, malicious IP hits, and offline agent status, plus the **Host Risk Inventory** card in `App.tsx`.
+- **Event Deduplication & Noise Suppression:** Added `dedup.py` (`GET /api/v1/events/dedup`) and the **Dedup: ON/OFF** toggle in the Log Stream table with `xN` repeat badges.
+- **Metadata Backup & Restore:** Added `backup_store.py` (`GET /api/v1/admin/backup`, `POST /api/v1/admin/backup/restore`) with Export/Restore JSON buttons in Admin Operations.
+- **Scheduled Retention & Digest Config:** Added `scheduler.py` (`GET/PUT /api/v1/admin/scheduler`, `POST /api/v1/admin/scheduler/run`) with Auto-Retain and Auto-Digest controls in Admin Operations.

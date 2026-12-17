@@ -25,6 +25,10 @@ from backend.app.services.mitre_matrix import build_mitre_matrix
 from backend.app.services.sigma_importer import export_rules_yaml, parse_sigma_bundle
 from backend.app.services.playbook_store import PLAYBOOKS, build_evidence_bundle, get_playbook
 from backend.app.services.retention import apply_retention
+from backend.app.services.host_risk import build_host_risk_inventory
+from backend.app.services.dedup import deduplicate_events
+from backend.app.services.backup_store import export_metadata_backup, restore_metadata_backup
+from backend.app.services.scheduler import get_scheduler_config, mark_job_run, update_scheduler_config
 from backend.app.services.evtx_parser import parse_evtx_bytes
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
@@ -396,6 +400,69 @@ async def api_send_digest(admin: dict = Depends(require_admin)) -> dict:
     return {"sent": sent, "configured": len(webhooks), "summary": summary_text}
 
 
+@app.get("/api/v1/admin/backup")
+async def api_export_backup(admin: dict = Depends(require_admin)):
+    import json as _json
+    bundle = export_metadata_backup()
+    record_audit(admin["username"], "backup_exported", "metadata", f"rules={len(bundle['rules'])}")
+    return PlainTextResponse(
+        _json.dumps(bundle, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=logsentinel-backup.json"},
+    )
+
+
+@app.post("/api/v1/admin/backup/restore")
+async def api_restore_backup(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid backup JSON")
+    counts = restore_metadata_backup(payload, restored_by=admin["username"])
+    record_audit(admin["username"], "backup_restored", "metadata", str(counts))
+    return {"restored": counts}
+
+
+@app.get("/api/v1/admin/scheduler")
+async def api_get_scheduler(_: dict = Depends(require_admin)) -> dict:
+    return {"config": get_scheduler_config()}
+
+
+@app.put("/api/v1/admin/scheduler")
+async def api_update_scheduler(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    cfg = update_scheduler_config(payload)
+    record_audit(admin["username"], "scheduler_updated", "config", f"ret={cfg['retention_enabled']} dig={cfg['digest_enabled']}")
+    return {"config": cfg}
+
+
+@app.post("/api/v1/admin/scheduler/run")
+async def api_run_scheduler(admin: dict = Depends(require_admin)) -> dict:
+    cfg = get_scheduler_config()
+    results: dict = {}
+    if cfg["retention_enabled"]:
+        try:
+            results["retention"] = await apply_retention(keep_days=cfg["keep_days"], dry_run=False)
+        except Exception:
+            results["retention"] = {"deleted": [], "note": "OpenSearch unreachable"}
+        mark_job_run("retention")
+    if cfg["digest_enabled"]:
+        try:
+            evs = await search_events(limit=500)
+        except Exception:
+            evs = []
+        inc = correlate_events(evs, custom_rules=list_rules())
+        summary = f"LogSentinel Scheduled Digest: {len(evs)} events | {len(inc)} incidents | {len(list_agents())} agents"
+        sent = 0
+        for wh in list_webhooks():
+            try:
+                await dispatch_alert(wh["url"], {"title": "LogSentinel Shift Digest", "severity": "info", "message": summary})
+                sent += 1
+            except Exception:
+                pass
+        results["digest"] = {"sent": sent, "summary": summary}
+        mark_job_run("digest")
+    record_audit(admin["username"], "scheduler_run", "manual", str(list(results.keys())))
+    return {"ran": list(results.keys()), "results": results, "config": get_scheduler_config()}
+
+
 @app.get("/api/v1/mitre/matrix")
 async def api_mitre_matrix() -> dict:
     try:
@@ -418,6 +485,26 @@ async def api_register_agent(req: AgentRegister) -> dict:
 async def api_list_agents() -> dict:
     items = list_agents()
     return {"count": len(items), "agents": items}
+
+
+@app.get("/api/v1/hosts")
+async def api_list_hosts() -> dict:
+    try:
+        evs = await search_events(limit=500)
+    except Exception:
+        evs = []
+    inc = correlate_events(evs, custom_rules=list_rules())
+    hosts = build_host_risk_inventory(evs, inc, list_agents(), list_threat_ips())
+    return {"count": len(hosts), "hosts": hosts}
+
+
+@app.get("/api/v1/events/dedup")
+async def api_dedup_events(limit: int = 500) -> dict:
+    try:
+        evs = await search_events(limit=limit)
+    except Exception:
+        evs = []
+    return deduplicate_events(evs)
 
 @app.get("/api/v1/analytics/timeline")
 async def get_timeline(interval: str = "1h") -> dict:

@@ -77,6 +77,8 @@ export default function App() {
   const [rules, setRules] = useState<RuleItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
+  const [hosts, setHosts] = useState<{ hostname: string; platform: string; status: string; risk_score: number; risk_level: string; event_count: number; malicious_ip_hits: number }[]>([]);
+  const [dedupOn, setDedupOn] = useState(false);
   const [osStatus, setOsStatus] = useState("checking...");
   const [platMode, setPlatMode] = useState<PlatMode>("all");
   const [query, setQuery] = useState("");
@@ -127,6 +129,7 @@ export default function App() {
       setRules((await (await fetch("/api/v1/rules")).json()).rules || []);
       setWebhooks((await (await fetch("/api/v1/webhooks")).json()).webhooks || []);
       setAgents((await (await fetch("/api/v1/agents")).json()).agents || []);
+      fetch("/api/v1/hosts").then((r) => (r.ok ? r.json() : { hosts: [] })).then((d) => setHosts(d.hosts || [])).catch(() => {});
     } catch { setOsStatus("unreachable"); }
   }
 
@@ -468,17 +471,27 @@ export default function App() {
 
           <div ref={gridRef} style={{ display: "grid", gridTemplateColumns: `${leftPct}% 10px ${100 - leftPct - 2}%`, gap: 8, minWidth: 0 }}>
             <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12, overflow: "auto", maxHeight: 500 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Log Stream <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11.5, fontWeight: 400 }}>({visible.length} events)</span></div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}><div style={{ fontWeight: 700 }}>Log Stream <span className="mono" style={{ color: "var(--text-muted)", fontSize: 11.5, fontWeight: 400 }}>({visible.length} events)</span></div><button type="button" onClick={() => setDedupOn((v) => !v)} style={{ background: dedupOn ? "var(--accent-primary)" : "var(--bg-elevated)", color: dedupOn ? "var(--bg-canvas)" : "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "3px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{dedupOn ? "Dedup: ON" : "Dedup: OFF"}</button></div>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
                 <thead><tr style={{ color: "var(--text-muted)", borderBottom: "1px solid var(--border-subtle)" }}><th style={{ padding: 6, textAlign: "left" }}>Timestamp</th><th style={{ padding: 6, textAlign: "left" }}>Level</th><th style={{ padding: 6, textAlign: "left" }}>Service</th><th style={{ padding: 6, textAlign: "left" }}>Host / IP</th><th style={{ padding: 6, textAlign: "left" }}>Message</th></tr></thead>
                 <tbody>
-                  {visible.slice(0, 150).map((e, i) => (
+                  {(() => {
+                    const base = visible.slice(0, 300);
+                    if (!dedupOn) return base.slice(0, 150).map((e) => ({ e, cnt: 1 }));
+                    const m = new Map<string, { e: LogEvent; cnt: number }>();
+                    for (const e of base) {
+                      const k = `${e.hostname || ""}|${e._svc}|${e._lvl}|${(e.message || "").slice(0, 120)}`;
+                      const cur = m.get(k);
+                      if (cur) cur.cnt += 1; else m.set(k, { e, cnt: 1 });
+                    }
+                    return Array.from(m.values()).slice(0, 150);
+                  })().map(({ e, cnt }, i) => (
                     <tr key={e.event_id || i} onClick={() => setSelected(e)} style={{ borderBottom: "1px solid var(--border-subtle)", borderLeft: `3px solid ${e._lvl === "ERROR" || e._lvl === "FATAL" ? COL[e._lvl] : e._lvl === "WARN" ? COL.WARN : "transparent"}`, cursor: "pointer" }}>
                       <td className="mono" style={{ padding: 6, color: "var(--text-muted)", whiteSpace: "nowrap" }}>{(e.timestamp || "").slice(0, 19)}</td>
                       <td style={{ padding: 6 }}><span style={{ background: BG[e._lvl], color: COL[e._lvl], padding: "2px 6px", borderRadius: 4, fontSize: 10.5, fontWeight: 700 }}>{e._lvl}</span></td>
                       <td style={{ padding: 6, whiteSpace: "nowrap" }}>{e._svc}</td>
                       <td className="mono" style={{ padding: 6, whiteSpace: "nowrap" }}>{e.source_ip || e.hostname || "-"}</td>
-                      <td className="mono" style={{ padding: 6 }}>{e.message}</td>
+                      <td className="mono" style={{ padding: 6 }}>{cnt > 1 && <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "rgba(56,189,248,0.18)", color: "var(--accent-primary)", marginRight: 6, fontWeight: 700 }}>x{cnt}</span>}{e.message}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -507,6 +520,15 @@ export default function App() {
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Registered Agents</div>
                 {agents.length === 0 ? <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No agents registered</div> : agents.map((a) => (
                   <div key={a.agent_id} style={{ fontSize: 12, padding: "2px 0" }}><b>{a.hostname}</b> ({a.platform})</div>
+                ))}
+              </div>
+              <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>Host Risk Inventory</div>
+                {hosts.length === 0 ? <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No hosts indexed yet</div> : hosts.slice(0, 6).map((h) => (
+                  <div key={h.hostname} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, padding: "3px 0" }}>
+                    <span><b>{h.hostname}</b> <span style={{ color: "var(--text-muted)", fontSize: 10.5 }}>({h.event_count})</span></span>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, padding: "1px 6px", borderRadius: 4, background: h.risk_level === "CRITICAL" ? "rgba(244,63,94,0.18)" : h.risk_level === "HIGH" ? "rgba(239,68,68,0.15)" : h.risk_level === "MEDIUM" ? "rgba(245,158,11,0.15)" : "rgba(16,185,129,0.15)", color: h.risk_level === "CRITICAL" ? "#F43F5E" : h.risk_level === "HIGH" ? "#EF4444" : h.risk_level === "MEDIUM" ? "#F59E0B" : "#10B981" }}>{h.risk_score} {h.risk_level}</span>
+                  </div>
                 ))}
               </div>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>

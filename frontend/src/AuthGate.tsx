@@ -148,6 +148,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [activePlaybook, setActivePlaybook] = useState<{ key: string; data: any } | null>(null);
   const [keepDays, setKeepDays] = useState(30);
   const [opsMsg, setOpsMsg] = useState("");
+  const [schedRet, setSchedRet] = useState(false);
+  const [schedDig, setSchedDig] = useState(false);
+  const [schedHours, setSchedHours] = useState(24);
 
   // Audit Log Modal State
   const [showAudit, setShowAudit] = useState(false);
@@ -1108,6 +1111,36 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                     <button type="button" onClick={async () => { const r = await fetch("/api/v1/retention/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keep_days: keepDays, dry_run: true }) }); const d = await r.json(); setOpsMsg(`Dry run: ${d.expired?.length || 0} expired index(es).`); }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", cursor: "pointer" }}>Dry Run</button>
                     <button type="button" onClick={async () => { const r = await fetch("/api/v1/retention/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keep_days: keepDays, dry_run: false }) }); const d = await r.json(); setOpsMsg(`Pruned ${d.deleted?.length || 0} expired index(es).`); }} style={{ background: "#ef4444", color: "#fff", border: "none", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", fontWeight: 600, cursor: "pointer" }}>Prune Old</button>
                     <button type="button" onClick={async () => { const r = await fetch("/api/v1/reports/digest", { method: "POST" }); const d = await r.json(); setOpsMsg(`Digest sent to ${d.sent}/${d.configured} webhook(s).`); }} style={{ background: "#3b82f6", color: "#fff", border: "none", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", fontWeight: 600, cursor: "pointer" }}>Send Digest</button>
+                  </div>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "8px" }}>
+                    <a href="/api/v1/admin/backup" download="logsentinel-backup.json" style={{ background: "#1e293b", color: "#38bdf8", border: "1px solid #334155", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", fontWeight: 600, textDecoration: "none" }}>Export Backup</a>
+                    <label style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "5px 10px", fontSize: "11px", cursor: "pointer" }}>
+                      Restore JSON
+                      <input type="file" accept=".json" style={{ display: "none" }} onChange={async (e) => {
+                        const f = e.target.files?.[0]; if (!f) return;
+                        try {
+                          const body = await f.text();
+                          const r = await fetch("/api/v1/admin/backup/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+                          const d = await r.json();
+                          setOpsMsg(r.ok ? `Restored: ${JSON.stringify(d.restored)}` : (d.detail || "Restore failed"));
+                        } catch { setOpsMsg("Invalid JSON backup file"); }
+                        e.target.value = "";
+                      }} />
+                    </label>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginTop: "8px", fontSize: "11.5px", color: "#cbd5e1" }}>
+                    <label><input type="checkbox" checked={schedRet} onChange={(e) => setSchedRet(e.target.checked)} /> Auto-Retain</label>
+                    <label><input type="checkbox" checked={schedDig} onChange={(e) => setSchedDig(e.target.checked)} /> Auto-Digest (h)</label>
+                    <input type="number" min={1} value={schedHours} onChange={(e) => setSchedHours(Number(e.target.value) || 24)} style={{ width: "54px", background: "#0b0f17", border: "1px solid #334155", borderRadius: "6px", padding: "3px 6px", color: "#f8fafc", fontSize: "11.5px" }} />
+                    <button type="button" onClick={async () => {
+                      const r = await fetch("/api/v1/admin/scheduler", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retention_enabled: schedRet, keep_days: keepDays, digest_enabled: schedDig, digest_interval_hours: schedHours }) });
+                      setOpsMsg(r.ok ? "Schedule saved." : "Failed to save schedule.");
+                    }} style={{ background: "#10b981", color: "#052e16", border: "none", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>Save</button>
+                    <button type="button" onClick={async () => {
+                      const r = await fetch("/api/v1/admin/scheduler/run", { method: "POST" });
+                      const d = await r.json();
+                      setOpsMsg(r.ok ? `Ran: ${(d.ran || []).join(", ") || "none enabled"}` : "Run failed");
+                    }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Run Now</button>
                   </div>
                   {opsMsg && <div style={{ fontSize: "11.5px", color: "#93c5fd", marginTop: "6px" }}>{opsMsg}</div>}
                 </div>
