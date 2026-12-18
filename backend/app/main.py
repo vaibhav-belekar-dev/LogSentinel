@@ -337,8 +337,9 @@ async def classic_dashboard():
 @app.get("/api/v1/incidents")
 async def get_incidents() -> dict:
     evs = await search_events(limit=500)
-    inc = correlate_events(evs, custom_rules=list_rules())
-    return {"count": len(inc), "incidents": inc}
+    raw_inc = correlate_events(evs, custom_rules=list_rules())
+    inc, suppressed_count = filter_suppressed_incidents(raw_inc)
+    return {"count": len(inc), "suppressed_count": suppressed_count, "incidents": inc}
 
 
 @app.get("/api/v1/playbooks")
@@ -397,7 +398,7 @@ async def api_send_digest(admin: dict = Depends(require_admin)) -> dict:
     )
     for wh in webhooks:
         try:
-            await dispatch_alert(wh["url"], {"title": "LogSentinel Shift Digest", "severity": "info", "message": summary_text})
+            await dispatch_alert(wh["url"], "LogSentinel Shift Digest", "info", summary_text)
             sent += 1
         except Exception:
             pass
@@ -458,7 +459,7 @@ async def api_run_scheduler(admin: dict = Depends(require_admin)) -> dict:
         sent = 0
         for wh in list_webhooks():
             try:
-                await dispatch_alert(wh["url"], {"title": "LogSentinel Shift Digest", "severity": "info", "message": summary})
+                await dispatch_alert(wh["url"], "LogSentinel Shift Digest", "info", summary)
                 sent += 1
             except Exception:
                 pass

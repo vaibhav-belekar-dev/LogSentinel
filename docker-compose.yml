@@ -10,6 +10,12 @@ services:
       - "9200:9200"
     volumes:
       - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
 
   backend:
     build:
@@ -29,7 +35,8 @@ services:
     volumes:
       - meta-data:/app/data
     depends_on:
-      - opensearch
+      opensearch:
+        condition: service_healthy
 
 volumes:
   opensearch-data:
