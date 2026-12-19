@@ -68,3 +68,27 @@ def mark_job_run(job: str) -> None:
     with _conn() as c:
         c.execute(f"UPDATE scheduler_config SET {col} = ? WHERE id = 1", (now,))
         c.commit()
+
+def is_job_due(job: str, cfg: dict[str, Any] | None = None, now: datetime | None = None) -> bool:
+    """Return True when an enabled scheduled job is past its interval."""
+    c = cfg if cfg is not None else get_scheduler_config()
+    ref = now if now is not None else datetime.now(timezone.utc)
+    if job == 'retention':
+        if not c.get('retention_enabled'):
+            return False
+        last = c.get('last_retention_run') or ''
+        interval_h = 24
+    else:
+        if not c.get('digest_enabled'):
+            return False
+        last = c.get('last_digest_run') or ''
+        interval_h = max(1, int(c.get('digest_interval_hours', 24)))
+    if not last:
+        return True
+    try:
+        prev = datetime.fromisoformat(last.replace('Z', '+00:00'))
+        if prev.tzinfo is None:
+            prev = prev.replace(tzinfo=timezone.utc)
+        return (ref - prev).total_seconds() >= interval_h * 3600
+    except ValueError:
+        return True

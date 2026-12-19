@@ -74,6 +74,7 @@ function AnimatedNumber({ value, decimals = 0, suffix = "" }: { value: number; d
 export default function App() {
   const [raw, setRaw] = useState<LogEvent[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [suppressedCount, setSuppressedCount] = useState(0);
   const [rules, setRules] = useState<RuleItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -125,7 +126,9 @@ export default function App() {
       setOsStatus(h.opensearch);
       const ev = await (await fetch("/api/v1/events?limit=500")).json();
       setRaw((ev.events || []).map((e: LogEvent) => ({ ...e, _ts: Date.parse(e.timestamp) || Date.now(), _lvl: normLvl(e), _svc: e.service || e.source || "system" })));
-      setIncidents((await (await fetch("/api/v1/incidents")).json()).incidents || []);
+      const incData = await (await fetch("/api/v1/incidents")).json();
+      setIncidents(incData.incidents || []);
+      setSuppressedCount(incData.suppressed_count || 0);
       setRules((await (await fetch("/api/v1/rules")).json()).rules || []);
       setWebhooks((await (await fetch("/api/v1/webhooks")).json()).webhooks || []);
       setAgents((await (await fetch("/api/v1/agents")).json()).agents || []);
@@ -502,11 +505,35 @@ export default function App() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>Correlated Incidents</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
+                  <div style={{ fontWeight: 700 }}>
+                    Correlated Incidents{suppressedCount > 0 && <span style={{ marginLeft: 6, fontSize: 10.5, padding: "1px 6px", borderRadius: 999, background: "rgba(251,191,36,0.16)", color: "#fbbf24" }}>{suppressedCount} silenced</span>}
+                  </div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <a href="/api/v1/incidents/export?fmt=csv" download style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 4, border: "1px solid var(--border-subtle)", color: "var(--text-secondary)", textDecoration: "none" }}>CSV</a>
+                    <a href="/api/v1/events/export?fmt=csv" download style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 4, border: "1px solid var(--border-subtle)", color: "var(--text-secondary)", textDecoration: "none" }}>Events CSV</a>
+                  </div>
+                </div>
                 {incidents.length === 0 ? <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No correlated incidents.</div> : incidents.map((inc) => (
-                  <div key={inc.incident_id} onClick={() => setSelected(inc)} style={{ padding: 6, borderBottom: "1px solid var(--border-subtle)", cursor: "pointer" }}>
-                    <strong>{inc.title}</strong>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{inc.stages.join(" -> ")} ({inc.event_count})</div>
+                  <div key={inc.incident_id} onClick={() => setSelected(inc)} style={{ padding: 6, borderBottom: "1px solid var(--border-subtle)", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                    <div>
+                      <strong>{inc.title}</strong>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{inc.stages.join(" -> ")} ({inc.event_count})</div>
+                    </div>
+                    <button
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        await fetch("/api/v1/suppressions", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ match_text: inc.title, reason: "Silenced from console", minutes: 60 }),
+                        });
+                        const d = await (await fetch("/api/v1/incidents")).json();
+                        setIncidents(d.incidents || []);
+                        setSuppressedCount(d.suppressed_count || 0);
+                      }}
+                      style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 4, border: "1px solid var(--border-subtle)", background: "transparent", color: "var(--text-muted)", cursor: "pointer", flexShrink: 0 }}
+                    >Silence</button>
                   </div>
                 ))}
               </div>

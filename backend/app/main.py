@@ -28,7 +28,10 @@ from backend.app.services.retention import apply_retention
 from backend.app.services.host_risk import build_host_risk_inventory
 from backend.app.services.dedup import deduplicate_events
 from backend.app.services.backup_store import export_metadata_backup, restore_metadata_backup
-from backend.app.services.scheduler import get_scheduler_config, mark_job_run, update_scheduler_config
+from contextlib import asynccontextmanager
+import asyncio as _asyncio
+from backend.app.services.scheduler import get_scheduler_config, is_job_due, mark_job_run, update_scheduler_config
+from backend.app.services.export_utils import events_to_csv, incidents_to_csv
 from backend.app.services.suppression_store import add_suppression, delete_suppression, filter_suppressed_incidents, list_suppressions
 from backend.app.services.report_html import build_html_report
 from backend.app.services.webhook_store import list_deliveries
@@ -40,7 +43,36 @@ from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_sum
 from logsentinel.detector import analyze_events
 from logsentinel.parsers import parse_line
 
-app = FastAPI(title="LogSentinel SIEM API", version="2.1.0")
+async def _scheduler_loop() -> None:
+    while True:
+        await _asyncio.sleep(300)
+        try:
+            cfg = get_scheduler_config()
+            if is_job_due('retention', cfg):
+                await apply_retention(keep_days=cfg['keep_days'])
+                mark_job_run('retention')
+            if is_job_due('digest', cfg):
+                evs = await search_events(limit=500)
+                inc, _ = filter_suppressed_incidents(correlate_events(evs, custom_rules=list_rules()))
+                summary = f'Scheduled digest: {len(evs)} events, {len(inc)} active incidents.'
+                for wh in list_webhooks():
+                    await dispatch_alert(wh['url'], 'LogSentinel Shift Digest', 'info', summary)
+                mark_job_run('digest')
+        except Exception:
+            pass
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    task = None
+    if os.getenv('ENABLE_SCHEDULER_LOOP', 'true').lower() == 'true':
+        task = _asyncio.create_task(_scheduler_loop())
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+
+app = FastAPI(title="LogSentinel SIEM API", version="3.1.0", lifespan=_lifespan)
 seed_default_rules()
 seed_default_users()
 seed_default_searches()
@@ -334,9 +366,34 @@ async def get_analytics_summary() -> dict:
 async def classic_dashboard():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
-@app.get("/api/v1/incidents")
-async def get_incidents() -> dict:
+@app.get('/api/v1/events/export')
+async def api_export_events(fmt: str = 'csv', q: str = '', platform: str = '', severity: str = '', source_ip: str = '', limit: int = 500):
+    evs = await search_events(q=q, platform=platform, severity=severity, source_ip=source_ip, limit=min(max(limit, 1), 5000))
+    if fmt.lower() == 'json':
+        return {'count': len(evs), 'events': evs}
+    return PlainTextResponse(
+        events_to_csv(evs),
+        media_type='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=logsentinel-events.csv'},
+    )
+
+@app.get('/api/v1/incidents/export')
+async def api_export_incidents(fmt: str = 'csv'):
     evs = await search_events(limit=500)
+    raw_inc = correlate_events(evs, custom_rules=list_rules())
+    inc, suppressed_count = filter_suppressed_incidents(raw_inc)
+    if fmt.lower() == 'json':
+        return {'count': len(inc), 'suppressed_count': suppressed_count, 'incidents': inc}
+    return PlainTextResponse(
+        incidents_to_csv(inc),
+        media_type='text/csv',
+        headers={'Content-Disposition': 'attachment; filename=logsentinel-incidents.csv'},
+    )
+
+
+@app.get("/api/v1/incidents")
+async def get_incidents(platform: str | None = None) -> dict:
+    evs = await search_events(platform=platform, limit=500) if platform else await search_events(limit=500)
     raw_inc = correlate_events(evs, custom_rules=list_rules())
     inc, suppressed_count = filter_suppressed_incidents(raw_inc)
     return {"count": len(inc), "suppressed_count": suppressed_count, "incidents": inc}

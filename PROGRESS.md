@@ -63,3 +63,10 @@
 - Added OpenSearch `healthcheck` and `service_healthy` in `docker-compose.yml`.
 - Added GitHub Actions CI (`.github/workflows/ci.yml`).
 - Added `backend/tests/test_v30_hardening.py` (51/51 tests passing with OpenSearch).
+
+## v3.1.0 (Released - 2026-12-19)
+- Added `is_job_due()` (`scheduler.py`) and FastAPI `lifespan` background scheduler loop (`ENABLE_SCHEDULER_LOOP`).
+- Fixed `get_incidents(platform=...)` signature mismatch and bumped API version to `3.1.0`.
+- Added CSV/JSON export helpers (`export_utils.py`) and `/api/v1/events/export` + `/api/v1/incidents/export`.
+- Updated `App.tsx` with `suppressed_count` badge, one-click **Silence** button, and **CSV** / **Events CSV** export buttons.
+- Added `backend/tests/test_v31_features.py` (53 total tests).
