@@ -56,3 +56,10 @@
 - **Printable Incident HTML Report:** Added `report_html.py` (`GET /api/v1/reports/html`) generating a standalone printable SOC shift & incident report.
 - **Live System Diagnostics & Metrics:** Added `GET /api/v1/admin/metrics` exposing uptime, SQLite DB size, WS clients, and resource counts.
 - **Webhook Delivery Log:** Added `webhook_deliveries` tracking (`record_delivery`, `list_deliveries`, `GET /api/v1/webhooks/deliveries`) and cleaned up alert formatting.
+
+## v3.0.0 (Released - 2026-12-18)
+- Fixed `dispatch_alert` positional args in `api_send_digest` and `api_run_scheduler`.
+- Wired `filter_suppressed_incidents` into `GET /api/v1/incidents` (`suppressed_count`).
+- Added OpenSearch `healthcheck` and `service_healthy` in `docker-compose.yml`.
+- Added GitHub Actions CI (`.github/workflows/ci.yml`).
+- Added `backend/tests/test_v30_hardening.py` (51/51 tests passing with OpenSearch).
