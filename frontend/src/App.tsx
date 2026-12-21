@@ -75,6 +75,9 @@ export default function App() {
   const [raw, setRaw] = useState<LogEvent[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [suppressedCount, setSuppressedCount] = useState(0);
+  const [alertsOn, setAlertsOn] = useState(() => localStorage.getItem('ls_alerts') === 'true');
+  const [copiedCurl, setCopiedCurl] = useState(false);
+  const seenIncRef = useRef<Set<string>>(new Set());
   const [rules, setRules] = useState<RuleItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [agents, setAgents] = useState<AgentItem[]>([]);
@@ -129,6 +132,13 @@ export default function App() {
       const incData = await (await fetch("/api/v1/incidents")).json();
       setIncidents(incData.incidents || []);
       setSuppressedCount(incData.suppressed_count || 0);
+      const fresh: Incident[] = incData.incidents || [];
+      if (seenIncRef.current.size > 0 && alertsOn && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        fresh.filter((x) => !seenIncRef.current.has(x.incident_id)).forEach((x) => {
+          new Notification('LogSentinel Incident', { body: x.title });
+        });
+      }
+      fresh.forEach((x) => seenIncRef.current.add(x.incident_id));
       setRules((await (await fetch("/api/v1/rules")).json()).rules || []);
       setWebhooks((await (await fetch("/api/v1/webhooks")).json()).webhooks || []);
       setAgents((await (await fetch("/api/v1/agents")).json()).agents || []);
@@ -188,6 +198,10 @@ export default function App() {
             setLiveAlert({ title: `${crit._lvl}: ${(crit.message || "").slice(0, 72)}`, lvl: crit._lvl });
             setTimeout(() => setLiveAlert(null), 4000);
           }
+          fetch('/api/v1/incidents').then((r) => r.json()).then((d) => {
+            setIncidents(d.incidents || []);
+            setSuppressedCount(d.suppressed_count || 0);
+          }).catch(() => {});
         }
       } catch {}
     };
@@ -366,6 +380,16 @@ export default function App() {
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "10px 12px" }}>
             <input ref={queryRef} className="mono" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Press / to search: level:ERROR AND service:auth-service..." style={{ flex: 1, minWidth: 180, background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px" }} />
+            {query.trim().length > 0 && /\b(host|hostname|ip|severity|level|service|platform):\S+/i.test(query) && (
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', width: '100%' }}>
+                {(query.match(/\b(host|hostname|ip|severity|level|service|platform):\S+/gi) || []).map((tok) => (
+                  <span key={tok} className='mono' style={{ fontSize: 11, padding: '2px 6px', borderRadius: 999, background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    {tok}
+                    <button onClick={() => setQuery(query.replace(tok, '').replace(/\bAND\b\s*/gi, '').replace(/\s+/g, ' ').trim())} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, lineHeight: 1 }}>&times;</button>
+                  </span>
+                ))}
+              </div>
+            )}
             <select value={range} onChange={(e) => { setRange(e.target.value); setZoom(null); }} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px" }}>
               <option value="all">All Time</option><option value="15m">Last 15m</option><option value="1h">Last 1h</option><option value="6h">Last 6h</option><option value="24h">Last 24h</option><option value="7d">Last 7d</option>
             </select>
@@ -375,6 +399,14 @@ export default function App() {
             <button onClick={() => setLive(!live)} style={{ background: live ? "rgba(16,185,129,0.18)" : "var(--bg-elevated)", color: live ? "#10B981" : "var(--text-secondary)", border: `1px solid ${live ? "#10B981" : "var(--border-strong)"}`, borderRadius: 6, padding: "7px 10px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
               {live && <span className="pulse" />}{live ? "Live Tail: WS ON" : "Live Tail: OFF"}
             </button>
+            <button onClick={async () => {
+              const next = !alertsOn;
+              if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                await Notification.requestPermission();
+              }
+              setAlertsOn(next);
+              localStorage.setItem('ls_alerts', String(next));
+            }} style={{ background: alertsOn ? 'rgba(251,191,36,0.18)' : 'var(--bg-elevated)', color: alertsOn ? '#fbbf24' : 'var(--text-secondary)', border: `1px solid ${alertsOn ? '#fbbf24' : 'var(--border-strong)'}`, borderRadius: 6, padding: '7px 10px', cursor: 'pointer', fontSize: 12 }}>{alertsOn ? 'Alerts: ON' : 'Alerts: OFF'}</button>
             <button onClick={() => exportFile("json")} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>JSON</button>
             <button onClick={() => exportFile("csv")} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer" }}>CSV</button>
           </div>
@@ -668,6 +700,8 @@ export default function App() {
                 <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { navigator.clipboard.writeText(JSON.stringify(selected, null, 2)); setCopiedJson(true); setTimeout(() => setCopiedJson(false), 1400); }} style={{ background: "var(--bg-elevated)", color: copiedJson ? "#10B981" : "var(--text-secondary)", border: `1px solid ${copiedJson ? "rgba(16,185,129,0.45)" : "var(--border-strong)"}`, borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>{copiedJson ? "Copied!" : "Copy JSON"}</motion.button>
                 {"_svc" in selected && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`service:${selected._svc}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter Service: {selected._svc}</motion.button>}
                 {"source_ip" in selected && selected.source_ip && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`ip:${selected.source_ip}`); setSelected(null); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>Filter IP: {selected.source_ip}</motion.button>}
+                {'hostname' in selected && selected.hostname && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`host:${selected.hostname}`); setSelected(null); }} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)', borderRadius: 6, padding: '5px 10px', cursor: 'pointer' }}>Filter Host: {selected.hostname}</motion.button>}
+                <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { const ip = 'source_ip' in selected && selected.source_ip ? `&source_ip=${encodeURIComponent(String(selected.source_ip))}` : ''; navigator.clipboard.writeText(`curl -s "${location.origin}/api/v1/events/export?fmt=json${ip}"`); setCopiedCurl(true); setTimeout(() => setCopiedCurl(false), 1400); }} style={{ background: 'var(--bg-elevated)', color: copiedCurl ? '#10B981' : 'var(--text-secondary)', border: `1px solid ${copiedCurl ? 'rgba(16,185,129,0.45)' : 'var(--border-strong)'}`, borderRadius: 6, padding: '5px 10px', cursor: 'pointer' }}>{copiedCurl ? 'Copied cURL!' : 'Copy cURL'}</motion.button>
               </div>
               {ipIntel && (
                 <div style={{ background: "var(--bg-canvas)", border: `1px solid ${ipIntel.is_malicious ? "#ef4444" : "var(--border-subtle)"}`, borderRadius: 7, padding: "8px 10px", fontSize: 11.5, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

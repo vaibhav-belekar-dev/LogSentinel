@@ -31,7 +31,7 @@ services:
       - LOGSENTINEL_ANALYST_PASSWORD=${LOGSENTINEL_ANALYST_PASSWORD:-analyst123}
       - LOGSENTINEL_JWT_SECRET=${LOGSENTINEL_JWT_SECRET:-logsentinel-dev-secret-change-me}
     ports:
-      - "8080:8080"
+      - "${LOGSENTINEL_PORT:-8080}:8080"
     volumes:
       - meta-data:/app/data
     depends_on:

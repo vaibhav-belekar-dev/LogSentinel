@@ -70,3 +70,10 @@
 - Added CSV/JSON export helpers (`export_utils.py`) and `/api/v1/events/export` + `/api/v1/incidents/export`.
 - Updated `App.tsx` with `suppressed_count` badge, one-click **Silence** button, and **CSV** / **Events CSV** export buttons.
 - Added `backend/tests/test_v31_features.py` (53 total tests).
+
+## v3.2.0 (Released - 2026-12-21)
+- Added configurable `${LOGSENTINEL_PORT:-8080}:8080` in `docker-compose.yml` to avoid port `8080` clashes (e.g., Steam CEF).
+- Added **Alerts: ON/OFF** browser notification toggle (`ls_alerts`) + live WebSocket incident auto-refresh in `App.tsx`.
+- Added removable **Query Filter Chips** (`host:`, `ip:`, `severity:`, `level:`, `service:`, `platform:`) below the search bar.
+- Added **Copy cURL** and **Filter Host** pivot buttons in the Log Detail Inspector.
+- Added `backend/tests/test_v32_features.py` (55 total tests).
