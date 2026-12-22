@@ -77,3 +77,9 @@
 - Added removable **Query Filter Chips** (`host:`, `ip:`, `severity:`, `level:`, `service:`, `platform:`) below the search bar.
 - Added **Copy cURL** and **Filter Host** pivot buttons in the Log Detail Inspector.
 - Added `backend/tests/test_v32_features.py` (55 total tests).
+
+## v3.3.0 (Released - 2026-12-22) - Stage 3 Batch 1
+- Added zero-dependency sliding-window API rate limiter (`rate_limiter.py`) + middleware (`RATE_LIMIT_PER_MIN`, `X-RateLimit-*`).
+- Added agent credential rotation (`rotate_agent_key`) and revocation (`revoke_agent`, `revoked` column) in `agent_store.py` + admin endpoints.
+- Added production TLS reverse proxy config (`deploy/Caddyfile`) and `docs/DEPLOYMENT.md`.
+- Added `backend/tests/test_v33_security.py` (58 total tests).

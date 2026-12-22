@@ -16,6 +16,9 @@ def _conn() -> sqlite3.Connection:
             registered_at TEXT NOT NULL
         )
     """)
+    cols = [r[1] for r in c.execute('PRAGMA table_info(agents)').fetchall()]
+    if 'revoked' not in cols:
+        c.execute('ALTER TABLE agents ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0')
     return c
 
 def register_agent(hostname: str, platform: str) -> dict:
@@ -35,7 +38,7 @@ def list_agents() -> list[dict]:
     return [dict(r) for r in rows]
 def verify_api_key(api_key: str) -> dict | None:
     with _conn() as c:
-        row = c.execute("SELECT agent_id, hostname, platform FROM agents WHERE api_key = ?", (api_key,)).fetchone()
+        row = c.execute("SELECT agent_id, hostname, platform FROM agents WHERE api_key = ? AND COALESCE(revoked, 0) = 0", (api_key,)).fetchone()
     return dict(row) if row else None
 
 
@@ -108,3 +111,26 @@ _orig_list_agents = list_agents
 
 def list_agents() -> list[dict]:
     return [enrich_agent_status(a) for a in _orig_list_agents()]
+
+def rotate_agent_key(agent_id: str) -> dict | None:
+    new_key = secrets.token_hex(16)
+    with _conn() as c:
+        cur = c.execute(
+            'UPDATE agents SET api_key = ?, revoked = 0 WHERE agent_id = ?',
+            (new_key, agent_id),
+        )
+        if cur.rowcount == 0:
+            return None
+        row = c.execute(
+            'SELECT agent_id, hostname, platform, registered_at FROM agents WHERE agent_id = ?',
+            (agent_id,),
+        ).fetchone()
+    out = dict(row)
+    out['api_key'] = new_key
+    out['revoked'] = 0
+    return out
+
+def revoke_agent(agent_id: str) -> bool:
+    with _conn() as c:
+        cur = c.execute('UPDATE agents SET revoked = 1, api_key = ? WHERE agent_id = ?', ('', agent_id))
+        return cur.rowcount > 0

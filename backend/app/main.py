@@ -13,7 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.models.event import IngestBatch, NormalizedEvent
 from pydantic import BaseModel
-from backend.app.services.agent_store import enrich_agent_status, update_agent_heartbeat,  list_agents, register_agent
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from backend.app.services.rate_limiter import SlidingWindowRateLimiter
+from backend.app.services.agent_store import enrich_agent_status, update_agent_heartbeat, list_agents, register_agent, revoke_agent, rotate_agent_key
 import os
 from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
 from backend.app.services.ws_manager import ws_manager
@@ -78,6 +81,26 @@ seed_default_users()
 seed_default_searches()
 seed_default_threat_ips()
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+_RATE_LIMITER = SlidingWindowRateLimiter(int(os.getenv('RATE_LIMIT_PER_MIN', '120')))
+
+@app.middleware('http')
+async def _rate_limit_mw(request: Request, call_next):
+    path = request.url.path
+    if path.startswith('/api/') and path != '/api/v1/health':
+        lim = int(os.getenv('RATE_LIMIT_PER_MIN', '120'))
+        _RATE_LIMITER.limit = max(0, lim)
+        client_ip = request.client.host if request.client else 'unknown'
+        ok, rem = _RATE_LIMITER.check(client_ip)
+        if not ok:
+            return JSONResponse({'detail': 'Rate limit exceeded'}, status_code=429, headers={'X-RateLimit-Limit': str(lim), 'X-RateLimit-Remaining': '0'})
+        resp = await call_next(request)
+        if lim > 0:
+            resp.headers['X-RateLimit-Limit'] = str(lim)
+            resp.headers['X-RateLimit-Remaining'] = str(rem)
+        return resp
+    return await call_next(request)
+
 
 def _sev(lvl: str) -> str:
     return {"CRITICAL": "critical", "ERROR": "high", "WARN": "medium"}.get(lvl.upper(), "low")
@@ -612,6 +635,21 @@ class AgentRegister(BaseModel):
 @app.post("/api/v1/agents/register")
 async def api_register_agent(req: AgentRegister) -> dict:
     return register_agent(req.hostname, req.platform)
+
+@app.post('/api/v1/agents/{agent_id}/rotate-key')
+async def api_rotate_agent_key(agent_id: str, admin: dict = Depends(require_admin)) -> dict:
+    updated = rotate_agent_key(agent_id)
+    if not updated:
+        raise HTTPException(status_code=404, detail='Agent not found')
+    record_audit(admin['username'], 'agent_key_rotated', agent_id, 'Rotated API key')
+    return updated
+
+@app.post('/api/v1/agents/{agent_id}/revoke')
+async def api_revoke_agent(agent_id: str, admin: dict = Depends(require_admin)) -> dict:
+    if not revoke_agent(agent_id):
+        raise HTTPException(status_code=404, detail='Agent not found')
+    record_audit(admin['username'], 'agent_revoked', agent_id, 'Revoked API key')
+    return {'agent_id': agent_id, 'revoked': True}
 
 @app.get("/api/v1/agents")
 async def api_list_agents() -> dict:
