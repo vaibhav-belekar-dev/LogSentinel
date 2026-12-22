@@ -83,3 +83,9 @@
 - Added agent credential rotation (`rotate_agent_key`) and revocation (`revoke_agent`, `revoked` column) in `agent_store.py` + admin endpoints.
 - Added production TLS reverse proxy config (`deploy/Caddyfile`) and `docs/DEPLOYMENT.md`.
 - Added `backend/tests/test_v33_security.py` (58 total tests).
+
+## v3.4.0 (Released - 2026-12-22) - Stage 3 Batch 2
+- Added dual-mode `EventQueue` (`event_queue.py`): Valkey/Redis Streams (`XADD`/`XREADGROUP`) with automatic in-memory fallback.
+- Added standalone async consumer worker (`backend/app/worker.py`) using `bulk_index_events`.
+- Added optional `docker-compose.valkey.yml` override (`valkey/valkey:8-alpine` + `worker`).
+- Added `backend/tests/test_v34_queue.py` (60 total tests).

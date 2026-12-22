@@ -1,0 +1,35 @@
+﻿# Optional Valkey Streams queue + async worker override:
+# docker compose -f docker-compose.yml -f docker-compose.valkey.yml up -d --build
+services:
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: logsentinel-valkey
+    ports:
+      - "6379:6379"
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - valkey-data:/data
+
+  backend:
+    environment:
+      - VALKEY_URL=redis://valkey:6379/0
+    depends_on:
+      - valkey
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: logsentinel-worker
+    command: ["python", "-m", "backend.app.worker"]
+    environment:
+      - OPENSEARCH_URL=http://opensearch:9200
+      - VALKEY_URL=redis://valkey:6379/0
+    depends_on:
+      opensearch:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+
+volumes:
+  valkey-data:
