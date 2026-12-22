@@ -1,0 +1,23 @@
+﻿# Optional PostgreSQL metadata database override:
+# docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: logsentinel-postgres
+    environment:
+      - POSTGRES_DB=logsentinel
+      - POSTGRES_USER=logsentinel
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-logsentinel_dev_pw}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  backend:
+    environment:
+      - DATABASE_URL=postgresql://logsentinel:${POSTGRES_PASSWORD:-logsentinel_dev_pw}@postgres:5432/logsentinel
+    depends_on:
+      - postgres
+
+volumes:
+  postgres-data:

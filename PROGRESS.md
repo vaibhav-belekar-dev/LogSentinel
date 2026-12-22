@@ -89,3 +89,9 @@
 - Added standalone async consumer worker (`backend/app/worker.py`) using `bulk_index_events`.
 - Added optional `docker-compose.valkey.yml` override (`valkey/valkey:8-alpine` + `worker`).
 - Added `backend/tests/test_v34_queue.py` (60 total tests).
+
+## v3.5.0 (Released - 2026-12-22) - Stage 3 Batch 3
+- Added dual-mode PostgreSQL/SQLite metadata adapter (`db_adapter.py`) + `docker-compose.postgres.yml`.
+- Added zero-dependency Linux `auditd` parser (`auditd_parser.py`).
+- Added throughput/latency benchmark script (`scripts/benchmark.py`).
+- Added `backend/tests/test_v35_batch3.py` (63 total tests).
