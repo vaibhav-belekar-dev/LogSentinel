@@ -27,6 +27,8 @@ from backend.app.services.correlator import correlate_events
 from backend.app.services.mitre_matrix import build_mitre_matrix
 from backend.app.services.sigma_importer import export_rules_yaml, parse_sigma_bundle
 from backend.app.services.playbook_store import PLAYBOOKS, build_evidence_bundle, get_playbook
+from backend.app.services.investigation_assistant import explain_incident
+from backend.app.services.tenant_store import create_tenant, list_tenants, resolve_tenant_id
 from backend.app.services.retention import apply_retention
 from backend.app.services.host_risk import build_host_risk_inventory
 from backend.app.services.dedup import deduplicate_events
@@ -421,6 +423,34 @@ async def get_incidents(platform: str | None = None) -> dict:
     inc, suppressed_count = filter_suppressed_incidents(raw_inc)
     return {"count": len(inc), "suppressed_count": suppressed_count, "incidents": inc}
 
+
+@app.post('/api/v1/assistant/explain')
+async def api_assistant_explain(payload: dict) -> dict:
+    if payload.get('incident_id') and not payload.get('title'):
+        inc_res = await get_incidents()
+        found = next((x for x in inc_res.get('incidents', []) if x.get('incident_id') == payload['incident_id']), None)
+        if not found:
+            raise HTTPException(status_code=404, detail='Incident not found')
+        return explain_incident(found)
+    return explain_incident(payload)
+
+@app.get('/api/v1/tenants')
+async def api_list_tenants(admin: dict = Depends(require_admin)) -> dict:
+    items = list_tenants()
+    return {'count': len(items), 'tenants': items}
+
+@app.post('/api/v1/tenants')
+async def api_create_tenant(payload: dict, admin: dict = Depends(require_admin)) -> dict:
+    name = str(payload.get('name') or '').strip()
+    if not name:
+        raise HTTPException(status_code=400, detail='Tenant name is required')
+    created = create_tenant(name)
+    record_audit(admin['username'], 'tenant_created', created['tenant_id'], name)
+    return created
+
+@app.get('/api/v1/tenants/current')
+async def api_current_tenant(x_tenant_id: str | None = Header(default=None), x_tenant_key: str | None = Header(default=None)) -> dict:
+    return {'tenant_id': resolve_tenant_id(x_tenant_id, x_tenant_key)}
 
 @app.get("/api/v1/playbooks")
 async def api_get_playbooks(mitre_id: str = "") -> dict:

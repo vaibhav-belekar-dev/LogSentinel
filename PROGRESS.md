@@ -95,3 +95,8 @@
 - Added zero-dependency Linux `auditd` parser (`auditd_parser.py`).
 - Added throughput/latency benchmark script (`scripts/benchmark.py`).
 - Added `backend/tests/test_v35_batch3.py` (63 total tests).
+
+## v3.6.0 (Released - 2026-12-23) - Stage 3 Batch 4
+- Added zero-cost local SOC investigation assistant (`investigation_assistant.py`) reusing `playbook_store.py` + `POST /api/v1/assistant/explain`.
+- Added SQLite multi-tenancy foundation (`tenant_store.py`) with `tenant_id` scoping helpers + `/api/v1/tenants` and `/api/v1/tenants/current`.
+- Added `backend/tests/test_v36_batch4.py` (66 total tests).
