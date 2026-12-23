@@ -43,6 +43,7 @@ from backend.app.services.webhook_store import list_deliveries
 import time as _time
 _START_TS = _time.time()
 from backend.app.services.evtx_parser import parse_evtx_bytes
+from backend.app.services.auditd_parser import parse_auditd_line
 from backend.app.services.win_enricher import enrich_windows_event
 from backend.app.services.opensearch_client import OPENSEARCH_URL, analytics_summary, bulk_index_events, search_events, timeline_histogram
 from logsentinel.detector import analyze_events
@@ -360,6 +361,35 @@ async def ingest_events(batch: IngestBatch, x_api_key: str | None = Header(defau
     await ws_manager.broadcast_events([e.model_dump() for e in enriched])
     await notify_incidents(correlate_events([e.model_dump() for e in enriched], custom_rules=list_rules()))
     return {"indexed": n}
+
+@app.post('/api/v1/logs/auditd')
+async def api_ingest_auditd(payload: dict) -> dict:
+    host = str(payload.get('hostname') or 'linux-host').strip()
+    lines = payload.get('lines')
+    if not lines:
+        raw = str(payload.get('raw') or '')
+        lines = [ln for ln in raw.splitlines() if ln.strip()]
+    parsed = [ev for ln in (lines or []) if (ev := parse_auditd_line(str(ln), hostname=host))]
+    if not parsed:
+        return {'parsed': 0, 'indexed': 0, 'events': []}
+    norm = [
+        NormalizedEvent(
+            timestamp=e['timestamp'],
+            platform=e['platform'],
+            hostname=e['hostname'],
+            event_category=e['event_category'],
+            event_type=e['event_type'],
+            username=e.get('username') or None,
+            source_ip=e.get('source_ip') or None,
+            severity=e['severity'],
+            source=e['source'],
+            message=e['message'],
+            raw_event={'line': e['raw_event']},
+        )
+        for e in parsed
+    ]
+    indexed = await bulk_index_events(norm)
+    return {'parsed': len(parsed), 'indexed': indexed, 'events': parsed}
 
 @app.post("/api/v1/logs/upload")
 async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"), hostname: str = Form("uploaded-host")) -> dict:

@@ -154,6 +154,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [supVal, setSupVal] = useState("");
   const [supScope, setSupScope] = useState("host");
   const [supList, setSupList] = useState<{ suppression_id: string; scope: string; value: string }[]>([]);
+  const [tenantName, setTenantName] = useState('');
+  const [tenantList, setTenantList] = useState<{ tenant_id: string; name: string; active: boolean }[]>([]);
   const [metricsText, setMetricsText] = useState("");
   const [deliveries, setDeliveries] = useState<{ delivery_id: string; title: string; status_code: number; ok: boolean }[]>([]);
 
@@ -1189,6 +1191,31 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                         <span key={s.suppression_id} style={{ fontSize: "10.5px", padding: "2px 6px", borderRadius: "4px", background: "#0b0f17", border: "1px solid #334155", color: "#fbbf24" }}>
                           {s.scope}:{s.value} <button type="button" onClick={async () => { await fetch(`/api/v1/suppressions/${s.suppression_id}`, { method: "DELETE" }); setSupList((prev) => prev.filter((x) => x.suppression_id !== s.suppression_id)); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", padding: 0 }}>x</button>
                         </span>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "8px", paddingTop: "8px", borderTop: "1px solid #1e293b" }}>
+                    <input value={tenantName} onChange={(e) => setTenantName(e.target.value)} placeholder="New tenant name" style={{ background: "#0b0f17", color: "#e2e8f0", border: "1px solid #334155", borderRadius: "6px", padding: "4px 8px", fontSize: "11px" }} />
+                    <button type="button" onClick={async () => {
+                      if (!tenantName.trim()) return;
+                      const r = await fetch("/api/v1/tenants", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: tenantName.trim() }) });
+                      if (r.ok) {
+                        const d = await r.json();
+                        setTenantName("");
+                        setOpsMsg(`Tenant created: ${d.tenant_id} | Key: ${d.api_key}`);
+                        const lr = await fetch("/api/v1/tenants");
+                        if (lr.ok) { const ld = await lr.json(); setTenantList(ld.tenants || []); }
+                      }
+                    }} style={{ background: "#1e293b", color: "#cbd5e1", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Add Tenant</button>
+                    <button type="button" onClick={async () => {
+                      const lr = await fetch("/api/v1/tenants");
+                      if (lr.ok) { const ld = await lr.json(); setTenantList(ld.tenants || []); }
+                    }} style={{ background: "#1e293b", color: "#94a3b8", border: "1px solid #334155", borderRadius: "6px", padding: "4px 9px", fontSize: "11px", cursor: "pointer" }}>Load Tenants</button>
+                  </div>
+                  {tenantList.length > 0 && (
+                    <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", marginTop: "6px" }}>
+                      {tenantList.map((tn) => (
+                        <span key={tn.tenant_id} style={{ fontSize: "10.5px", padding: "2px 6px", borderRadius: "4px", background: "#0b0f17", border: "1px solid #334155", color: "#38bdf8" }}>{tn.tenant_id} ({tn.name})</span>
                       ))}
                     </div>
                   )}

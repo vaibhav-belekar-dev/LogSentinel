@@ -104,3 +104,9 @@
 ## v3.7.0 (Released - 2026-12-23) - Polish Release
 - Added **Explain Incident** button + inline SOC Assistant card in the React Log Detail Inspector (`App.tsx`).
 - Refreshed `README.md` to `v3.7.0` with `LOGSENTINEL_PORT=8088`, optional Valkey/Postgres overrides, `DEPLOYMENT.md` link, and real benchmark numbers.
+
+## v3.8.0 (Released - 2026-12-23)
+- Wired live Linux `auditd` ingestion endpoint (`POST /api/v1/logs/auditd`) into FastAPI + OpenSearch.
+- Added Tenant Management UI inside Admin Operations (`AuthGate.tsx`).
+- Added `docs/INTERVIEW_GUIDE.md` with architecture, trade-offs, Q&As, and real laptop benchmark numbers.
+- Added `backend/tests/test_v38_features.py` (68 total tests).
