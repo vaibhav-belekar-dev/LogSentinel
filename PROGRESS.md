@@ -100,3 +100,7 @@
 - Added zero-cost local SOC investigation assistant (`investigation_assistant.py`) reusing `playbook_store.py` + `POST /api/v1/assistant/explain`.
 - Added SQLite multi-tenancy foundation (`tenant_store.py`) with `tenant_id` scoping helpers + `/api/v1/tenants` and `/api/v1/tenants/current`.
 - Added `backend/tests/test_v36_batch4.py` (66 total tests).
+
+## v3.7.0 (Released - 2026-12-23) - Polish Release
+- Added **Explain Incident** button + inline SOC Assistant card in the React Log Detail Inspector (`App.tsx`).
+- Refreshed `README.md` to `v3.7.0` with `LOGSENTINEL_PORT=8088`, optional Valkey/Postgres overrides, `DEPLOYMENT.md` link, and real benchmark numbers.
