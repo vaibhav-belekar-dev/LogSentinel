@@ -110,3 +110,8 @@
 - Added Tenant Management UI inside Admin Operations (`AuthGate.tsx`).
 - Added `docs/INTERVIEW_GUIDE.md` with architecture, trade-offs, Q&As, and real laptop benchmark numbers.
 - Added `backend/tests/test_v38_features.py` (68 total tests).
+
+## v3.9.0 (Released - 2026-12-24)
+- Added safe multi-stage attack simulation demo script (`scripts/simulate_attack.py`).
+- Added optional `USE_EVENT_QUEUE=true` mode to `POST /api/v1/events/ingest` routing through `EventQueue` / Valkey Streams.
+- Added `backend/tests/test_v39_features.py` (70 total tests).

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from backend.app.services.rate_limiter import SlidingWindowRateLimiter
+from backend.app.services.event_queue import get_queue
 from backend.app.services.agent_store import enrich_agent_status, update_agent_heartbeat, list_agents, register_agent, revoke_agent, rotate_agent_key
 import os
 from fastapi import Header, HTTPException, WebSocket, WebSocketDisconnect
@@ -357,6 +358,10 @@ async def ingest_events(batch: IngestBatch, x_api_key: str | None = Header(defau
         if not x_api_key or not verify_api_key(x_api_key):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
     enriched = [enrich_windows_event(ev) for ev in batch.events]
+    if os.getenv('USE_EVENT_QUEUE', 'false').lower() == 'true':
+        q_count = get_queue().enqueue([e.model_dump() for e in enriched])
+        await ws_manager.broadcast_events([e.model_dump() for e in enriched])
+        return {'queued': q_count, 'backend': get_queue().backend}
     n = await bulk_index_events(enriched)
     await ws_manager.broadcast_events([e.model_dump() for e in enriched])
     await notify_incidents(correlate_events([e.model_dump() for e in enriched], custom_rules=list_rules()))
