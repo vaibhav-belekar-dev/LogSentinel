@@ -115,3 +115,9 @@
 - Added safe multi-stage attack simulation demo script (`scripts/simulate_attack.py`).
 - Added optional `USE_EVENT_QUEUE=true` mode to `POST /api/v1/events/ingest` routing through `EventQueue` / Valkey Streams.
 - Added `backend/tests/test_v39_features.py` (70 total tests).
+
+## v4.0.0 (Released - 2026-12-26) - Flagship Open-Source Release
+- Added inline `explainErr` error feedback and **Could this be normal?** (`false_positive_checks`) section in the Inspector card (`App.tsx`).
+- Added live **API Online / Offline** health pill next to Live Tail (`App.tsx`).
+- Refreshed `README.md` to `v4.0.0` with architecture diagram, 5-second demo (`simulate_attack.py`), docs links, and verified benchmarks.
+- Added `backend/tests/test_v40_release.py` (71 total tests).

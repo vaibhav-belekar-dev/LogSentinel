@@ -79,6 +79,7 @@ export default function App() {
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [explainRes, setExplainRes] = useState<any>(null);
   const [explainLoading, setExplainLoading] = useState(false);
+  const [explainErr, setExplainErr] = useState('');
   const seenIncRef = useRef<Set<string>>(new Set());
   const [rules, setRules] = useState<RuleItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
@@ -155,6 +156,7 @@ export default function App() {
   useEffect(() => {
     const ip = selected && "source_ip" in selected ? selected.source_ip : "";
     setExplainRes(null);
+    setExplainErr('');
     if (!ip) { setIpIntel(null); return; }
     let cancelled = false;
     fetch(`/api/v1/intel/lookup?ip=${encodeURIComponent(ip)}`)
@@ -402,6 +404,10 @@ export default function App() {
             <button onClick={() => setLive(!live)} style={{ background: live ? "rgba(16,185,129,0.18)" : "var(--bg-elevated)", color: live ? "#10B981" : "var(--text-secondary)", border: `1px solid ${live ? "#10B981" : "var(--border-strong)"}`, borderRadius: 6, padding: "7px 10px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
               {live && <span className="pulse" />}{live ? "Live Tail: WS ON" : "Live Tail: OFF"}
             </button>
+            <span title={`OpenSearch: ${osStatus || 'checking'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, padding: '4px 8px', borderRadius: 999, border: '1px solid var(--border-strong)', background: 'var(--bg-elevated)', color: osStatus === 'reachable' || osStatus === 'green' || osStatus === 'yellow' ? '#10B981' : '#f87171' }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
+              {osStatus && osStatus !== 'unreachable' ? 'API Online' : 'API Offline'}
+            </span>
             <button onClick={async () => {
               const next = !alertsOn;
               if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
@@ -706,13 +712,15 @@ export default function App() {
                 {'hostname' in selected && selected.hostname && <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { setQuery(`host:${selected.hostname}`); setSelected(null); }} style={{ background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)', borderRadius: 6, padding: '5px 10px', cursor: 'pointer' }}>Filter Host: {selected.hostname}</motion.button>}
                 <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => { const ip = 'source_ip' in selected && selected.source_ip ? `&source_ip=${encodeURIComponent(String(selected.source_ip))}` : ''; navigator.clipboard.writeText(`curl -s "${location.origin}/api/v1/events/export?fmt=json${ip}"`); setCopiedCurl(true); setTimeout(() => setCopiedCurl(false), 1400); }} style={{ background: 'var(--bg-elevated)', color: copiedCurl ? '#10B981' : 'var(--text-secondary)', border: `1px solid ${copiedCurl ? 'rgba(16,185,129,0.45)' : 'var(--border-strong)'}`, borderRadius: 6, padding: '5px 10px', cursor: 'pointer' }}>{copiedCurl ? 'Copied cURL!' : 'Copy cURL'}</motion.button>
                 <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={async () => {
-                  setExplainLoading(true);
+                  setExplainLoading(true); setExplainErr('');
                   try {
                     const r = await fetch('/api/v1/assistant/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selected) });
-                    if (r.ok) setExplainRes(await r.json());
-                  } finally { setExplainLoading(false); }
+                    if (r.ok) { setExplainRes(await r.json()); } else { setExplainErr(`Backend returned HTTP ${r.status}`); }
+                  } catch { setExplainErr('Cannot reach LogSentinel API. Check that Docker is running.'); }
+                  finally { setExplainLoading(false); }
                 }} style={{ background: 'rgba(14,165,233,0.16)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.45)', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', fontWeight: 600 }}>{explainLoading ? 'Analyzing...' : 'Explain Incident'}</motion.button>
               </div>
+              {explainErr && <div style={{ background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 6, padding: '6px 10px', fontSize: 11.5, color: '#fca5a5' }}>{explainErr}</div>}
               {explainRes && (
                 <div style={{ background: 'var(--bg-elevated)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 8, padding: 10, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -724,6 +732,12 @@ export default function App() {
                     <ul style={{ margin: '2px 0 0 16px', padding: 0, color: 'var(--text-secondary)' }}>
                       {explainRes.recommended_actions.slice(0, 4).map((a: string, idx: number) => <li key={idx}>{a}</li>)}
                     </ul>
+                  )}
+                  {Array.isArray(explainRes.false_positive_checks) && explainRes.false_positive_checks.length > 0 && (
+                    <div style={{ marginTop: 2, paddingTop: 6, borderTop: '1px solid var(--border-subtle)', color: 'var(--text-muted)', fontSize: 11 }}>
+                      <strong style={{ color: 'var(--text-secondary)' }}>Could this be normal?</strong>
+                      <ul style={{ margin: '2px 0 0 16px', padding: 0 }}>{explainRes.false_positive_checks.map((fp: string, idx: number) => <li key={idx}>{fp}</li>)}</ul>
+                    </div>
                   )}
                   {Array.isArray(explainRes.pivot_queries) && explainRes.pivot_queries.length > 0 && (
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
