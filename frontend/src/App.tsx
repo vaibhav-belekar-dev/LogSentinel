@@ -14,7 +14,7 @@ interface Incident {
 }
 interface RuleItem { rule_id: string; title: string; severity: string; pattern: string; mitre_id?: string; mitre_tactic?: string; enabled?: boolean; }
 interface WebhookItem { webhook_id: string; name: string; url: string; }
-interface AgentItem { agent_id: string; hostname: string; platform: string; }
+interface AgentItem { agent_id: string; hostname: string; platform: string; revoked?: boolean; }
 
 const LVLS: Lvl[] = ["FATAL", "ERROR", "WARN", "INFO", "DEBUG"];
 const COL: Record<Lvl, string> = { FATAL: "#F43F5E", ERROR: "#EF4444", WARN: "#F59E0B", INFO: "#10B981", DEBUG: "#64748B" };
@@ -79,6 +79,7 @@ export default function App() {
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [explainRes, setExplainRes] = useState<any>(null);
   const [explainLoading, setExplainLoading] = useState(false);
+  const [agentMsg, setAgentMsg] = useState<{ text: string; isErr?: boolean } | null>(null);
   const [explainErr, setExplainErr] = useState('');
   const seenIncRef = useRef<Set<string>>(new Set());
   const [rules, setRules] = useState<RuleItem[]>([]);
@@ -586,9 +587,47 @@ export default function App() {
               </div>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Registered Agents</div>
-                {agents.length === 0 ? <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No agents registered</div> : agents.map((a) => (
-                  <div key={a.agent_id} style={{ fontSize: 12, padding: "2px 0" }}><b>{a.hostname}</b> ({a.platform})</div>
-                ))}
+                {agentMsg && (
+                  <div style={{ fontSize: 11.5, marginBottom: 6, padding: "5px 8px", borderRadius: 6, wordBreak: "break-all", background: agentMsg.isErr ? "rgba(239,68,68,0.14)" : "rgba(16,185,129,0.14)", color: agentMsg.isErr ? "#fca5a5" : "#6ee7b7", border: `1px solid ${agentMsg.isErr ? "rgba(239,68,68,0.35)" : "rgba(16,185,129,0.35)"}` }}>
+                    {agentMsg.text}
+                  </div>
+                )}
+                {agents.length === 0 ? <div style={{ color: "var(--text-muted)", fontSize: 12 }}>No agents registered</div> : agents.map((a) => {
+                  const isRevoked = Boolean((a as { revoked?: boolean }).revoked);
+                  return (
+                    <div key={a.agent_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, fontSize: 12, padding: "4px 0", borderBottom: "1px solid var(--border-subtle)" }}>
+                      <span>
+                        <b>{a.hostname}</b> <span style={{ color: "var(--text-muted)" }}>({a.platform})</span>
+                        {isRevoked && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: "1px 5px", borderRadius: 4, background: "rgba(239,68,68,0.18)", color: "#f87171" }}>REVOKED</span>}
+                      </span>
+                      <span style={{ display: "flex", gap: 4 }}>
+                        <button type="button" onClick={async () => {
+                          setAgentMsg(null);
+                          try {
+                            const r = await fetch(`/api/v1/agents/${encodeURIComponent(a.agent_id)}/rotate-key`, { method: "POST" });
+                            const d = await r.json().catch(() => ({}));
+                            if (!r.ok) { setAgentMsg({ text: d.detail || `Rotate failed (${r.status})`, isErr: true }); return; }
+                            const nk = d.api_key || d.key || "";
+                            setAgentMsg({ text: nk ? `New key for ${a.hostname}: ${nk}` : `Rotated key for ${a.hostname}` });
+                            fetchAll();
+                          } catch { setAgentMsg({ text: "Could not reach API to rotate key", isErr: true }); }
+                        }} style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 4, cursor: "pointer", background: "rgba(14,165,233,0.15)", color: "#38bdf8", border: "1px solid rgba(56,189,248,0.4)" }}>Rotate Key</button>
+                        {!isRevoked && (
+                          <button type="button" onClick={async () => {
+                            setAgentMsg(null);
+                            try {
+                              const r = await fetch(`/api/v1/agents/${encodeURIComponent(a.agent_id)}/revoke`, { method: "POST" });
+                              const d = await r.json().catch(() => ({}));
+                              if (!r.ok) { setAgentMsg({ text: d.detail || `Revoke failed (${r.status})`, isErr: true }); return; }
+                              setAgentMsg({ text: `Revoked agent ${a.hostname}` });
+                              fetchAll();
+                            } catch { setAgentMsg({ text: "Could not reach API to revoke agent", isErr: true }); }
+                          }} style={{ fontSize: 10.5, padding: "2px 6px", borderRadius: 4, cursor: "pointer", background: "rgba(239,68,68,0.14)", color: "#f87171", border: "1px solid rgba(239,68,68,0.35)" }}>Revoke</button>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
               <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12 }}>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Host Risk Inventory</div>

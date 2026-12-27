@@ -1,3 +1,7 @@
+## v4.1.0 (Released - 2026-12-27) - Agent Key Lifecycle UI & README Screenshot
+- Added one-click **Rotate Key** and **Revoke** buttons, **REVOKED** badge, and inline feedback banner to the **Registered Agents** card in `frontend/src/App.tsx` (verified live).
+- Added `docs/screenshots/console-inspector.png` and embedded it in `README.md`.
+
 # LogSentinel SIEM — Project Progress
 
 ## Released: v2.0.0 (Production Open-Source Release)

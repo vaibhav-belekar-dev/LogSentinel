@@ -2,6 +2,9 @@
 
 Open-source, cross-platform log analysis, threat detection, and SIEM platform for **Windows** and **Linux**, built with **FastAPI**, **OpenSearch**, **React + TypeScript**, **SQLite/PostgreSQL**, **Valkey Streams**, and **Docker Compose**.
 
+## Screenshots
+[docs/screenshots/console-inspector.png]
+
 ## Architecture
     Windows Event Logs / .evtx  +  Linux auth.log / journald / auditd
       -> FastAPI Ingestion (X-API-Key, Sliding-Window Rate Limiter, Validation)
