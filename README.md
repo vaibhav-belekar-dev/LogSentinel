@@ -5,6 +5,8 @@ Open-source, cross-platform log analysis, threat detection, and SIEM platform fo
 ## Screenshots
 [docs/screenshots/console-inspector.png]
 
+[docs/screenshots/explain-incident.png]
+
 ## Architecture
     Windows Event Logs / .evtx  +  Linux auth.log / journald / auditd
       -> FastAPI Ingestion (X-API-Key, Sliding-Window Rate Limiter, Validation)

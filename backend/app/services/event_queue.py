@@ -76,8 +76,11 @@ class EventQueue:
         return len(self._mem)
 
 
-_default_queue = EventQueue(valkey_url="")
+_default_queue: EventQueue | None = None
 
 
 def get_queue() -> EventQueue:
+    global _default_queue
+    if _default_queue is None:
+        _default_queue = EventQueue()
     return _default_queue

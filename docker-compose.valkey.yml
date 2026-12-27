@@ -13,6 +13,7 @@ services:
   backend:
     environment:
       - VALKEY_URL=redis://valkey:6379/0
+      - USE_EVENT_QUEUE=true
     depends_on:
       - valkey
 

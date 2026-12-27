@@ -1,3 +1,10 @@
+## v4.2.0 (Released - 2026-12-27) - Valkey Streams Fix, Live Postgres & Explain Incident Screenshot
+- Added `redis>=5.0` and `psycopg[binary]>=3.1` to `backend/requirements.txt`.
+- Enabled `USE_EVENT_QUEUE=true` in `docker-compose.valkey.yml`.
+- Fixed `get_queue()` in `backend/app/services/event_queue.py` to lazily read `VALKEY_URL` instead of hardcoding `valkey_url=""`.
+- Verified live end-to-end: **FastAPI -> Valkey Streams (`XLEN=4`) -> Worker (`backend=valkey`)** and **PostgreSQL 16.16** connection via `psycopg`.
+- Added `docs/screenshots/explain-incident.png` and embedded it in `README.md`.
+
 ## v4.1.0 (Released - 2026-12-27) - Agent Key Lifecycle UI & README Screenshot
 - Added one-click **Rotate Key** and **Revoke** buttons, **REVOKED** badge, and inline feedback banner to the **Registered Agents** card in `frontend/src/App.tsx` (verified live).
 - Added `docs/screenshots/console-inspector.png` and embedded it in `README.md`.
