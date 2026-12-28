@@ -79,6 +79,8 @@ export default function App() {
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [explainRes, setExplainRes] = useState<any>(null);
   const [explainLoading, setExplainLoading] = useState(false);
+  const [simLoading, setSimLoading] = useState(false);
+  const [whDeliveries, setWhDeliveries] = useState<Array<{ id?: number; url?: string; title?: string; status_code?: number; created_at?: string }> | null>(null);
   const [agentMsg, setAgentMsg] = useState<{ text: string; isErr?: boolean } | null>(null);
   const [explainErr, setExplainErr] = useState('');
   const seenIncRef = useRef<Set<string>>(new Set());
@@ -329,6 +331,14 @@ export default function App() {
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} title="Toggle Dark/Light Theme" style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: "pointer", fontSize: 12 }}>{theme === "dark" ? "Light" : "Dark"}</motion.button>
           <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} disabled={demoLoading} onClick={async () => { setDemoLoading(true); try { await loadDemo(); } finally { setDemoLoading(false); } }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "7px 10px", cursor: demoLoading ? "wait" : "pointer", opacity: demoLoading ? 0.75 : 1 }}>{demoLoading ? "Loading..." : "Load Demo Stream"}</motion.button>
+          <motion.button whileTap={{ scale: 0.97 }} transition={{ duration: 0.12, ease: EASE_OUT }} disabled={simLoading} onClick={async () => {
+            setSimLoading(true);
+            try {
+              const r = await fetch("/api/v1/demo/simulate-attack", { method: "POST" });
+              if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.detail || `Simulation failed (${r.status})`); return; }
+              await fetchAll();
+            } finally { setSimLoading(false); }
+          }} style={{ background: "rgba(239,68,68,0.14)", color: "#f87171", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 6, padding: "7px 10px", cursor: simLoading ? "wait" : "pointer", fontWeight: 600 }}>{simLoading ? "Simulating..." : "Simulate Attack"}</motion.button>
           <form onSubmit={async (e) => { e.preventDefault(); const f = fileRef.current?.files?.[0]; if (!f || uploading) return; setUploading(true); try { const fd = new FormData(); fd.append("file", f); fd.append("platform", upPlat); await fetch("/api/v1/logs/upload", { method: "POST", body: fd }); await fetchAll(); } finally { setUploading(false); } }} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <select value={upPlat} onChange={(e) => setUpPlat(e.target.value)} style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 8px" }}><option value="linux">Linux</option><option value="windows">Windows</option></select>
             <input ref={fileRef} type="file" required style={{ background: "var(--bg-input)", color: "var(--text-primary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: 4, fontSize: 12 }} />
@@ -678,11 +688,26 @@ export default function App() {
                   <div style={{ display: "flex", gap: 6 }}>
                     <button type="submit" style={{ flex: 1, background: "var(--accent-primary)", color: "var(--bg-canvas)", fontWeight: 700, border: "none", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>Add</button>
                     <button type="button" onClick={async () => { const r = await (await fetch("/api/v1/webhooks/test", { method: "POST" })).json(); alert(`Sent ${r.sent} of ${r.configured}`); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>Test</button>
+                    <button type="button" onClick={async () => {
+                      if (whDeliveries !== null) { setWhDeliveries(null); return; }
+                      const r = await fetch("/api/v1/webhooks/deliveries?limit=5");
+                      if (r.ok) { const d = await r.json(); setWhDeliveries(d.deliveries || []); }
+                    }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>{whDeliveries === null ? "History" : "Hide"}</button>
                   </div>
                 </form>
                 {webhooks.map((w) => (
                   <div key={w.webhook_id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}><span>{w.name}</span><button onClick={async () => { await fetch(`/api/v1/webhooks/${w.webhook_id}`, { method: "DELETE" }); fetchAll(); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 4, cursor: "pointer" }}>x</button></div>
                 ))}
+                {whDeliveries !== null && (
+                  <div style={{ marginTop: 8, paddingTop: 6, borderTop: "1px solid var(--border-subtle)", fontSize: 11 }}>
+                    {whDeliveries.length === 0 ? <div style={{ color: "var(--text-muted)" }}>No deliveries yet</div> : whDeliveries.map((d, i) => (
+                      <div key={d.id ?? i} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", gap: 6 }}>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.title || d.url || "Webhook"}</span>
+                        <b style={{ color: (d.status_code ?? 0) >= 200 && (d.status_code ?? 0) < 300 ? "#34d399" : "#f87171" }}>{d.status_code ?? "ERR"}</b>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

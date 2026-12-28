@@ -820,6 +820,65 @@ async def api_add_webhook(req: WebhookCreate, _: dict = Depends(require_admin)) 
 async def api_delete_webhook(webhook_id: str, _: dict = Depends(require_admin)) -> dict:
     return {"deleted": delete_webhook(webhook_id)}
 
+@app.post("/api/v1/demo/simulate-attack")
+async def api_demo_simulate_attack(admin: dict = Depends(require_admin)) -> dict:
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+    samples = [
+        {
+            "timestamp": now_iso,
+            "agent_id": "demo-simulator",
+            "platform": "linux",
+            "source": "auditd",
+            "hostname": "prod-web-01",
+            "event_category": "authentication",
+            "event_type": "login_failure",
+            "username": "root",
+            "source_ip": "198.51.100.42",
+            "severity": "high",
+            "message": "sshd[9011]: Failed password for root from 198.51.100.42 port 51234 ssh2",
+        },
+        {
+            "timestamp": now_iso,
+            "agent_id": "demo-simulator",
+            "platform": "linux",
+            "source": "auditd",
+            "hostname": "prod-web-01",
+            "event_category": "privilege_escalation",
+            "event_type": "sudo_exec",
+            "username": "ubuntu",
+            "source_ip": "198.51.100.42",
+            "severity": "critical",
+            "message": "sudo: ubuntu : COMMAND=/bin/cat /etc/shadow",
+        },
+        {
+            "timestamp": now_iso,
+            "agent_id": "demo-simulator",
+            "platform": "windows",
+            "source": "windows_security",
+            "hostname": "WIN-DC01",
+            "event_category": "authentication",
+            "event_type": "login_failure",
+            "username": "Administrator",
+            "source_ip": "198.51.100.42",
+            "severity": "medium",
+            "original_event_id": 4625,
+            "message": "An account failed to log on. Account Name: Administrator",
+        },
+    ]
+    norm_objs = [NormalizedEvent(**raw) for raw in samples]
+    if os.getenv("USE_EVENT_QUEUE", "false").lower() == "true":
+        q = get_queue()
+        q_count = q.enqueue([e.model_dump() for e in norm_objs])
+        await ws_manager.broadcast_events([e.model_dump() for e in norm_objs])
+        record_audit(admin["username"], "demo_attack_simulated", "prod-web-01", f"queued={q_count}")
+        return {"queued": q_count, "backend": q.backend}
+    n = await bulk_index_events(norm_objs)
+    await ws_manager.broadcast_events([e.model_dump() for e in norm_objs])
+    record_audit(admin["username"], "demo_attack_simulated", "prod-web-01", f"indexed={n}")
+    return {"indexed": n}
+
+
 @app.post("/api/v1/webhooks/test")
 async def api_test_webhooks(_: dict = Depends(require_admin)) -> dict:
     hooks = list_webhooks()

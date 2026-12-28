@@ -1,3 +1,8 @@
+## v4.3.0 (Released - 2026-12-28) - 1-Click Attack Simulator, Webhook History UI & CI Badge
+- Added admin-protected `POST /api/v1/demo/simulate-attack` endpoint in `backend/app/main.py` and red **Simulate Attack** button in `frontend/src/App.tsx`.
+- Added **History** toggle and compact delivery status list inside the **Alert Webhooks** card (`GET /api/v1/webhooks/deliveries`).
+- Added live GitHub Actions CI status badge to `README.md` and `backend/tests/test_v43_features.py` (`76/76` pytest passing).
+
 ## v4.2.0 (Released - 2026-12-27) - Valkey Streams Fix, Live Postgres & Explain Incident Screenshot
 - Added `redis>=5.0` and `psycopg[binary]>=3.1` to `backend/requirements.txt`.
 - Enabled `USE_EVENT_QUEUE=true` in `docker-compose.valkey.yml`.

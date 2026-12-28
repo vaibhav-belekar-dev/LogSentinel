@@ -1,4 +1,6 @@
-﻿# LogSentinel SIEM (v4.2.0)
+﻿# LogSentinel SIEM (v4.3.0)
+
+[![LogSentinel CI](https://github.com/vaibhav-belekar-dev/LogSentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhav-belekar-dev/LogSentinel/actions/workflows/ci.yml)
 
 Open-source, cross-platform log analysis, threat detection, and SIEM platform for **Windows** and **Linux**, built with **FastAPI**, **OpenSearch**, **React + TypeScript**, **SQLite/PostgreSQL**, **Valkey Streams**, and **Docker Compose**.
 
