@@ -1,3 +1,7 @@
+## v4.6.0 (Released - 2026-12-30) - High-Signal Detection Engine Upgrade
+- Added 6 real-world attack signatures in src/logsentinel/detector.py: CREDENTIAL_FILE_ACCESS, REVERSE_SHELL_INDICATOR, CRON_PERSISTENCE, ENCODED_POWERSHELL, CREDENTIAL_DUMPING, WIN_FAILED_LOGON.
+- Verified live on both samples/attack_linux_ssh_privesc.log and samples/attack_windows_kerb_ps.log + backend/tests/test_v46_detector.py (82 total tests).
+
 ## v4.5.0 (Released - 2026-12-30) - Full API UI Coverage
 - Added purple Paste auditd drawer wired to POST /api/v1/logs/auditd and Dedup Check button wired to GET /api/v1/events/dedup.
 - Added backend/tests/test_v45_coverage.py (80 total tests, 77 CI unit tests passing).

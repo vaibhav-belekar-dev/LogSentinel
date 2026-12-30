@@ -30,6 +30,12 @@ def analyze_events(
     error_events: list[LogEvent] = []
     critical_events: list[LogEvent] = []
     sudo_events: list[LogEvent] = []
+    shadow_events: list[LogEvent] = []
+    revshell_events: list[LogEvent] = []
+    cron_events: list[LogEvent] = []
+    ps_enc_events: list[LogEvent] = []
+    cred_dump_events: list[LogEvent] = []
+    win_fail_events: list[LogEvent] = []
 
     for ev in event_list:
         msg_lower = ev.message.lower()
@@ -49,6 +55,20 @@ def analyze_events(
                     web_probes_by_ip[ev.ip].append(ev)
             if ev.status_code is not None and ev.status_code >= 500:
                 http_5xx_events.append(ev)
+
+        raw_lower = (ev.raw or ev.message).lower()
+        if "/etc/shadow" in raw_lower or "/etc/sudoers" in raw_lower:
+            shadow_events.append(ev)
+        if "nc -e" in raw_lower or "ncat -e" in raw_lower or "/dev/tcp/" in raw_lower or "bash -i" in raw_lower:
+            revshell_events.append(ev)
+        if "crontab" in raw_lower and "replace" in raw_lower:
+            cron_events.append(ev)
+        if "powershell" in raw_lower and (" -enc" in raw_lower or "-encodedcommand" in raw_lower):
+            ps_enc_events.append(ev)
+        if "mimikatz" in raw_lower or "sekurlsa" in raw_lower or "procdump" in raw_lower:
+            cred_dump_events.append(ev)
+        if "eventid=4625" in raw_lower or "failed to log on" in raw_lower:
+            win_fail_events.append(ev)
 
         if ev.level == "CRITICAL":
             critical_events.append(ev)
@@ -136,6 +156,27 @@ def analyze_events(
                 evidence=[e.raw for e in sudo_events[:5]],
             )
         )
+
+    sig_rules = [
+        ("CREDENTIAL_FILE_ACCESS", "Sensitive credential file access", "CRITICAL", shadow_events, "Attempted access to /etc/shadow or /etc/sudoers."),
+        ("REVERSE_SHELL_INDICATOR", "Reverse shell indicator detected", "CRITICAL", revshell_events, "Detected reverse shell command pattern (T1059)."),
+        ("CRON_PERSISTENCE", "Scheduled cron persistence attempt", "HIGH", cron_events, "Detected crontab replacement persistence (T1053.003)."),
+        ("ENCODED_POWERSHELL", "Encoded PowerShell execution", "HIGH", ps_enc_events, "Detected encoded PowerShell invocation (T1059.001)."),
+        ("CREDENTIAL_DUMPING", "Credential dumping tool detected", "CRITICAL", cred_dump_events, "Detected Mimikatz/LSASS credential dumping indicator (T1003)."),
+        ("WIN_FAILED_LOGON", "Windows failed logon events (4625)", "MEDIUM", win_fail_events, "Detected Windows Event ID 4625 authentication failures (T1110)."),
+    ]
+    for rid, title, sev, evs, desc in sig_rules:
+        if evs:
+            findings.append(
+                Finding(
+                    rule_id=rid,
+                    title=title,
+                    severity=sev,
+                    description=f"{desc} ({len(evs)} event(s)).",
+                    count=len(evs),
+                    evidence=[e.raw for e in evs[:5]],
+                )
+            )
 
     for rule in custom_rules or []:
         matched = [e for e in event_list if rule.pattern.search(e.raw or e.message)]
