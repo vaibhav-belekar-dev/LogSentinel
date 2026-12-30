@@ -1,3 +1,9 @@
+## v4.4.0 (Released - 2026-12-30) - Attack Sample Packs
+- Added samples/attack_linux_ssh_privesc.log and samples/attack_windows_kerb_ps.log + test_v44_samples.py (79 total tests).
+
+## v4.3.1 (Released - 2026-12-28) - 1-Click Shift Report Button
+- Added green Shift Report header button wired to GET /api/v1/reports/html (verified live 200 OK).
+
 ## v4.3.0 (Released - 2026-12-28) - 1-Click Attack Simulator, Webhook History UI & CI Badge
 - Added admin-protected `POST /api/v1/demo/simulate-attack` endpoint in `backend/app/main.py` and red **Simulate Attack** button in `frontend/src/App.tsx`.
 - Added **History** toggle and compact delivery status list inside the **Alert Webhooks** card (`GET /api/v1/webhooks/deliveries`).
