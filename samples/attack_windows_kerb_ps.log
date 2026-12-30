@@ -1,0 +1,6 @@
+﻿2026-12-30T09:02:01Z WIN-DC01 EventID=4625 An account failed to log on. Account Name: Administrator Source Network Address: 198.51.100.42
+2026-12-30T09:02:03Z WIN-DC01 EventID=4625 An account failed to log on. Account Name: Administrator Source Network Address: 198.51.100.42
+2026-12-30T09:02:10Z WIN-DC01 EventID=4624 An account was successfully logged on. Account Name: Administrator Source Network Address: 198.51.100.42
+2026-12-30T09:02:12Z WIN-DC01 EventID=4672 Special privileges assigned to new logon. Account Name: Administrator
+2026-12-30T09:02:20Z WIN-DC01 EventID=4688 Process Create: powershell.exe -nop -w hidden -enc SQBFAFgA
+2026-12-30T09:02:35Z WIN-DC01 EventID=4688 Process Create: mimikatz.exe privilege::debug sekurlsa::logonpasswords
