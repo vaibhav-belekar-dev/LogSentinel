@@ -1,4 +1,4 @@
-# LogSentinel SIEM (v4.4.0)
+# LogSentinel SIEM (v4.5.0)
 
 [![LogSentinel CI](https://github.com/vaibhav-belekar-dev/LogSentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhav-belekar-dev/LogSentinel/actions/workflows/ci.yml)
 

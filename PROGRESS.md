@@ -1,3 +1,7 @@
+## v4.5.0 (Released - 2026-12-30) - Full API UI Coverage
+- Added purple Paste auditd drawer wired to POST /api/v1/logs/auditd and Dedup Check button wired to GET /api/v1/events/dedup.
+- Added backend/tests/test_v45_coverage.py (80 total tests, 77 CI unit tests passing).
+
 ## v4.4.0 (Released - 2026-12-30) - Attack Sample Packs
 - Added samples/attack_linux_ssh_privesc.log and samples/attack_windows_kerb_ps.log + test_v44_samples.py (79 total tests).
 
