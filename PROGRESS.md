@@ -1,3 +1,6 @@
+## v4.8.0 (Released - 2026-12-31) - Live Upload Findings Banner with MITRE Badges
+- Added instant color-coded Upload Findings banner below the header in frontend/src/App.tsx displaying severity, rule title, MITRE ATT&CK ID, and count right after log upload (84 total tests).
+
 ## v4.7.0 (Released - 2026-12-31) - MITRE ATT&CK Tagging on Upload Findings
 - Added optional mitre_id field on Finding (src/logsentinel/models.py) and MITRE_MAP across all detector rules (T1003, T1003.008, T1059, T1059.001, T1053.003, T1110, T1548.003, T1595.003).
 - Exposed mitre_id in POST /api/v1/logs/upload findings response (verified live on both attack sample packs).
