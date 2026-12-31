@@ -1,3 +1,8 @@
+## v4.7.0 (Released - 2026-12-31) - MITRE ATT&CK Tagging on Upload Findings
+- Added optional mitre_id field on Finding (src/logsentinel/models.py) and MITRE_MAP across all detector rules (T1003, T1003.008, T1059, T1059.001, T1053.003, T1110, T1548.003, T1595.003).
+- Exposed mitre_id in POST /api/v1/logs/upload findings response (verified live on both attack sample packs).
+- Added backend/tests/test_v47_mitre.py (84 total tests).
+
 ## v4.6.0 (Released - 2026-12-30) - High-Signal Detection Engine Upgrade
 - Added 6 real-world attack signatures in src/logsentinel/detector.py: CREDENTIAL_FILE_ACCESS, REVERSE_SHELL_INDICATOR, CRON_PERSISTENCE, ENCODED_POWERSHELL, CREDENTIAL_DUMPING, WIN_FAILED_LOGON.
 - Verified live on both samples/attack_linux_ssh_privesc.log and samples/attack_windows_kerb_ps.log + backend/tests/test_v46_detector.py (82 total tests).

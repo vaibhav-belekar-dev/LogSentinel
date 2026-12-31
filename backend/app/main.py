@@ -412,7 +412,7 @@ async def upload_logs(file: UploadFile = File(...), platform: str = Form("linux"
     ]
     n = await bulk_index_events(norm)
     await ws_manager.broadcast_events([e.model_dump() for e in norm])
-    return {"filename": file.filename, "indexed": n, "findings": [{"rule_id": f.rule_id, "title": f.title, "severity": f.severity, "count": f.count} for f in findings]}
+    return {"filename": file.filename, "indexed": n, "findings": [{"rule_id": f.rule_id, "title": f.title, "severity": f.severity, "count": f.count, "mitre_id": f.mitre_id} for f in findings]}
 
 @app.get("/api/v1/events")
 async def get_events(q: str = "", platform: str = "", severity: str = "", source_ip: str = "", limit: int = 100) -> dict:

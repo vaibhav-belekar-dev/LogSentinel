@@ -192,6 +192,20 @@ def analyze_events(
                 )
             )
 
+    MITRE_MAP = {
+        "AUTH_BRUTE_FORCE": "T1110",
+        "WIN_FAILED_LOGON": "T1110",
+        "WEB_SCANNER_PROBE": "T1595.003",
+        "CREDENTIAL_FILE_ACCESS": "T1003.008",
+        "CREDENTIAL_DUMPING": "T1003",
+        "REVERSE_SHELL_INDICATOR": "T1059",
+        "ENCODED_POWERSHELL": "T1059.001",
+        "CRON_PERSISTENCE": "T1053.003",
+        "SUDO_AUDIT": "T1548.003",
+    }
+    for f in findings:
+        if not f.mitre_id:
+            f.mitre_id = MITRE_MAP.get(f.rule_id)
     severity_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     findings.sort(key=lambda f: (severity_rank.get(f.severity, 9), -f.count))
     return findings

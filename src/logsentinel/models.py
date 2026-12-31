@@ -23,3 +23,4 @@ class Finding:
     description: str
     count: int
     evidence: list[str] = field(default_factory=list)
+    mitre_id: str | None = None
