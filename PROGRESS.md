@@ -1,3 +1,7 @@
+## v4.9.0 (Released - 2027-01-02) - Rule Badge Fix & CHANGELOG.md
+- Fixed clipped MITRE ATT&CK pills on long Custom Detection Rule titles in frontend/src/App.tsx (flexShrink: 0 + hover tooltip).
+- Added CHANGELOG.md (v4.0.0-v4.9.0) and backend/tests/test_v49_changelog.py (85 total tests).
+
 ## v4.8.0 (Released - 2026-12-31) - Live Upload Findings Banner with MITRE Badges
 - Added instant color-coded Upload Findings banner below the header in frontend/src/App.tsx displaying severity, rule title, MITRE ATT&CK ID, and count right after log upload (84 total tests).
 

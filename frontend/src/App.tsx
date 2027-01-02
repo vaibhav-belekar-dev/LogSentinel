@@ -696,7 +696,7 @@ export default function App() {
                 </form>
                 {rules.map((r) => (
                   <div key={r.rule_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, fontSize: 12, padding: "3px 0" }}>
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title} {r.mitre_id && <span style={{ fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "rgba(192,132,252,0.16)", color: "#c084fc", marginLeft: 4 }}>{r.mitre_id}</span>}</span>
+                    <span title={r.title} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</span>{r.mitre_id && <span style={{ flexShrink: 0, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "rgba(192,132,252,0.16)", color: "#c084fc" }}>{r.mitre_id}</span>}
                     <button onClick={async () => { await fetch(`/api/v1/rules/${r.rule_id}`, { method: "DELETE" }); fetchAll(); }} style={{ background: "var(--bg-elevated)", color: "var(--text-secondary)", border: "1px solid var(--border-strong)", borderRadius: 4, cursor: "pointer" }}>x</button>
                   </div>
                 ))}
